@@ -1,5 +1,6 @@
-import { addressFor, addressKind, shareMessage } from "./invite-studio";
+import { addressFor, addressKind, linkQuery, shareMessage } from "./invite-studio";
 import { formatLongDate } from "./dates";
+import type { GuestLanguage } from "./invite-studio";
 import type { Guest, Wedding } from "./types";
 
 /**
@@ -21,13 +22,13 @@ export function rsvpUrl(origin: string, guest: Guest): string {
 
 /** The animated invitation (which includes the RSVP). */
 /** The guest's personal link; `to` tells the invitation how to greet them (You / You Both / You & Your Family). */
-export function inviteUrl(origin: string, guest: Guest): string {
-  return `${origin}/invite/${guest.rsvpToken}?to=${addressKind(guest)}`;
+export function inviteUrl(origin: string, guest: Guest, lang?: GuestLanguage): string {
+  return `${origin}/invite/${guest.rsvpToken}${linkQuery(addressKind(guest), lang)}`;
 }
 
 /** With a link the message keeps the surprise for the invitation itself; without one it carries the details. */
-export function invitationMessage(wedding: Wedding, guest: Guest, link: string | null): string {
-  if (link) return `Ayubowan ${guest.name} 🙏\n\n${shareMessage(link, addressKind(guest))}`;
+export function invitationMessage(wedding: Wedding, guest: Guest, link: string | null, lang: GuestLanguage = "en"): string {
+  if (link) return `${lang === "si" ? "ආයුබෝවන්" : "Ayubowan"} ${guest.name} 🙏\n\n${shareMessage(link, addressKind(guest), lang)}`;
   const place = [wedding.venue, wedding.location].filter(Boolean).join(", ");
   const lines = [
     `Ayubowan ${guest.name} 🙏`,

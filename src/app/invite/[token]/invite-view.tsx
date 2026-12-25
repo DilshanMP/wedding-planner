@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cloudEnabled, getSupabase } from "@/lib/supabase/client";
 import { invitationLookup, invitationOpened, rsvpSubmit, type InvitationData } from "@/lib/data/cloud-services";
-import { ADDRESS_KINDS, addressKind, contentFromWedding, designFromTemplate, initials, normalizeProject, type AddressKind, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
+import { ADDRESS_KINDS, addressKind, contentFromWedding, designFromTemplate, initials, linkLanguage, normalizeProject, type AddressKind, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
 import { InvitationExperience } from "@/components/invite/invitation-experience";
 import { LotusMark } from "@/components/ui/primitives";
 
@@ -29,7 +29,10 @@ function inviteFor(inv: InvitationData): { content: InviteContent; design: Invit
 /** The guest's personal, animated invitation. */
 export function InviteView() {
   const { token } = useParams<{ token: string }>();
-  const to = useSearchParams().get("to");
+  const query = useSearchParams();
+  const to = query.get("to");
+  // The sender's choice of language; guests can still switch.
+  const lang = linkLanguage(query.get("lang"));
   const [state, setState] = useState<State>(cloudEnabled ? { status: "loading" } : { status: "missing" });
 
   useEffect(() => {
@@ -64,7 +67,7 @@ export function InviteView() {
       <InvitationExperience
         autoOpen
         content={content}
-        design={design}
+        design={lang ? { ...design, language: lang } : design}
         guestName={invite.guestName}
         addressee={ADDRESS_KINDS.includes(to as AddressKind) ? (to as AddressKind) : addressKind({ adults: invite.adults, children: invite.children })}
         onOpen={() => void invitationOpened(getSupabase(), token)}

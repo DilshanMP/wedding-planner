@@ -11,7 +11,11 @@ const nextConfig: NextConfig = {
   htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Viber|Telegram|Signal|Line/|imo\\/|CFNetwork|Darwin|Snapchat|Instagram`, "i"),
   async rewrites() {
     // Invitations opened before this picture was renamed (and still open, or saved offline) ask for the old name.
-    return [{ source: "/everafter/gate/couple-stone.webp", destination: "/everafter/gate/couple-portrait.webp" }];
+    return [
+      { source: "/everafter/gate/couple-stone.webp", destination: "/everafter/gate/couple-portrait.webp" },
+      // Chats that kept an earlier link's picture address.
+      { source: "/everafter/gate/link-:to(you|both|family|none).jpg", destination: "/everafter/gate/card-si-:to.jpg" },
+    ];
   },
   async headers() {
     return [

@@ -5,10 +5,11 @@ import { useEffect, useState } from "react";
 import { Copy, Eye, ImageIcon, Link2, Maximize2, MessageCircle, Play, Send, Sparkles, X } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
 import { useInvites } from "@/lib/hooks/use-invites";
-import { ADDRESS_KINDS, addressKind } from "@/lib/domain/invite-studio";
+import { ADDRESS_KINDS, addressKind, type GuestLanguage } from "@/lib/domain/invite-studio";
 import { publicOrigin } from "@/lib/public-origin";
 import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useAuth, useStore } from "@/lib/store/provider";
+import { LangToggle } from "@/components/invite/lang-toggle";
 import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
 import { INVITATION_LABEL, RSVP_LABEL } from "@/lib/domain/catalog";
 import type { Guest, WeddingData } from "@/lib/domain/types";
@@ -41,6 +42,9 @@ function Invitations({ data }: { data: WeddingData }) {
   const [full, setFull] = useState(false);
   const [filter, setFilter] = useState<Filter>("to_send");
   const main = plan.projects.find((p) => p.id === plan.mainId) ?? null;
+  // Starts in the design's language; the sender can switch before each guest.
+  const [picked, setPicked] = useState<GuestLanguage | null>(null);
+  const lang = picked ?? main?.design.language ?? "en";
   const { wedding, guests } = data;
   const online = auth.mode === "cloud" && wedding.rsvpEnabled;
   const origin = typeof window !== "undefined" ? publicOrigin(window.location.origin) : "";
@@ -53,7 +57,7 @@ function Invitations({ data }: { data: WeddingData }) {
   const yes = guests.filter((g) => g.rsvp === "yes").length;
   const nextGuest = sorted.find((g) => !isSent(g) && whatsAppLink(g, ""));
 
-  const linkFor = (g: Guest) => (online ? inviteUrl(origin, g) : null);
+  const linkFor = (g: Guest) => (online ? inviteUrl(origin, g, lang) : null);
   const markSent = (g: Guest) => {
     if (g.invitation === "not_sent") store.upsert("guests", { ...g, invitation: "sent" });
   };
@@ -61,7 +65,7 @@ function Invitations({ data }: { data: WeddingData }) {
     const link = linkFor(g);
     if (!link) return;
     try {
-      await navigator.clipboard.writeText(invitationMessage(wedding, g, link));
+      await navigator.clipboard.writeText(invitationMessage(wedding, g, link, lang));
       toast(`Invitation for ${g.name} copied — paste it in any chat.`);
       markSent(g);
     } catch {
@@ -69,11 +73,11 @@ function Invitations({ data }: { data: WeddingData }) {
     }
   };
   useEffect(() => {
-    if (online) ADDRESS_KINDS.forEach(preparePicture);
-  }, [online]);
+    if (online) ADDRESS_KINDS.forEach((k) => preparePicture(k, lang));
+  }, [online, lang]);
   const picture = async (g: Guest) => {
     try {
-      const done = await sendPicture(addressKind(g), invitationMessage(wedding, g, linkFor(g)));
+      const done = await sendPicture(addressKind(g), lang, invitationMessage(wedding, g, linkFor(g), lang));
       if (!done) return;
       toast(done.copied ? `Choose ${g.name}'s chat, then paste the copied message under the picture.` : "Copy the message with the copy button and paste it under the picture.");
       markSent(g);
@@ -83,7 +87,7 @@ function Invitations({ data }: { data: WeddingData }) {
   };
   const sendNext = () => {
     if (!nextGuest) return;
-    const wa = whatsAppLink(nextGuest, invitationMessage(wedding, nextGuest, linkFor(nextGuest)));
+    const wa = whatsAppLink(nextGuest, invitationMessage(wedding, nextGuest, linkFor(nextGuest), lang));
     if (!wa) return;
     window.open(wa, "_blank", "noopener,noreferrer");
     markSent(nextGuest);
@@ -175,6 +179,12 @@ function Invitations({ data }: { data: WeddingData }) {
                 {auth.mode === "cloud" ? "Turn on guest links above so each message carries the animated invitation." : "Animated invitation links need the free cloud account (Settings → Sync). WhatsApp messages still work."}
               </Notice>
             )}
+            {online && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] text-ink-muted">Send in</span>
+                <LangToggle lang={lang} onChange={setPicked} className="self-start" label="Language of the invitations you send" />
+              </div>
+            )}
             {nextGuest && (
               <button type="button" className="wos-btn wos-btn--primary wos-btn--lg" onClick={sendNext}>
                 <Send className="wos-icon" aria-hidden="true" />Send to next guest: {nextGuest.name}
@@ -190,7 +200,7 @@ function Invitations({ data }: { data: WeddingData }) {
             ) : (
               <ul className="inv-list">
                 {shown.map((g) => {
-                  const wa = whatsAppLink(g, invitationMessage(wedding, g, linkFor(g)));
+                  const wa = whatsAppLink(g, invitationMessage(wedding, g, linkFor(g), lang));
                   return (
                     <li key={g.id} className={cx("inv-row", previewId === g.id && "is-on")}>
                       <div className="min-w-0 flex-1 max-sm:basis-full">

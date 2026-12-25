@@ -72,7 +72,7 @@ await page.getByRole("button", { name: "Publish", exact: true }).click();
 const linkBox = page.getByLabel("Invitation link");
 await linkBox.waitFor();
 const link = await linkBox.inputValue();
-ok(/\/i\/[a-z0-9-]+$/.test(link), `published to ${link}`);
+ok(/\/i\/[a-z0-9-]+(\?lang=en)?$/.test(link), `published to ${link}`);
 ok(await page.getByAltText(/QR code for/).isVisible(), "QR code is shown");
 
 for (const [label, check] of [["PNG (300 dpi)", (b) => b.subarray(0, 4).toString("hex") === "89504e47"], ["PDF for print", (b) => b.subarray(0, 5).toString() === "%PDF-"], ["SVG (vector)", (b) => b.toString().includes("<svg") && b.toString().includes("@font-face")]]) {
