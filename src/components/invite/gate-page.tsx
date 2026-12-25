@@ -36,11 +36,12 @@ function Names({ names, as: Tag = "h2" }: { names: [string, string]; as?: "h2" |
 /** The couple carved in stone — he in Ariya Sinhala dress, she in a Kandyan osariya — or their own picture. */
 function Couple({ names, picture, w }: { names: [string, string]; picture?: string | null; w: InviteWords }) {
   const reduce = useReducedMotion();
+  const [failed, setFailed] = useState(false);
   return (
     <section className="mx-section mx-couple">
-      <motion.div className="mx-couple-art" initial={reduce ? false : { opacity: 0, scale: 0.94, y: 40 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}>
+      <motion.div className="mx-couple-art" initial={reduce ? false : { scale: 0.94, y: 40 }} whileInView={{ scale: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={picture || `${ART}/couple-portrait.webp`} alt={names.join(" & ")} loading="lazy" />
+        <img src={(!failed && picture) || `${ART}/couple-portrait.webp`} alt={names.join(" & ")} onError={() => setFailed(true)} />
         <span className="mx-couple-shine" aria-hidden="true" />
       </motion.div>
       <p className="mx-caps mx-soft">{w.ourCouple}</p>

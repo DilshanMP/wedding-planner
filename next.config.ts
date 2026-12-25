@@ -4,6 +4,10 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  async rewrites() {
+    // Invitations opened before this picture was renamed (and still open, or saved offline) ask for the old name.
+    return [{ source: "/everafter/gate/couple-stone.webp", destination: "/everafter/gate/couple-portrait.webp" }];
+  },
   async headers() {
     return [
       {

@@ -160,6 +160,11 @@ ok((await waiting.innerText()).includes("Play music"), "a button offers the musi
 const autoTrack = auto.waitForResponse((r) => r.url().endsWith("/everafter/music/evening.mp3"));
 await waiting.click();
 ok((await autoTrack).ok() && await auto.getByRole("button", { name: "Turn music off" }).isVisible(), "touching it starts the music");
+const statue = auto.locator(".mx-couple-art img");
+await statue.waitFor({ timeout: 20_000 });
+await statue.evaluate((img) => { img.scrollIntoView(); return img.decode(); });
+ok(await statue.evaluate((img) => img.naturalWidth > 900 && getComputedStyle(img.parentElement).opacity === "1"), "the carved couple shows");
+ok((await fetch(`${B}/everafter/gate/couple-stone.webp`)).headers.get("content-type") === "image/webp", "pages opened before the rename still get the picture");
 await auto.close();
 
 ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
