@@ -204,6 +204,30 @@
 .is-si .mx-frame-body .mx-script--md { font-size: clamp(22px, 6.4vw, 28px); }
 .is-si .mx-frame-body .mx-script--sm { font-size: clamp(16px, 4.6vw, 20px); }
 
+/* Ivory, champagne and dusty-pink finish */
+.mx-stage > .mx-fill, .mx-door-img, .mx-couple-art img { filter: brightness(1.13) saturate(.82); }
+.mx-tint { opacity: .42; background: radial-gradient(90% 62% at 50% 46%, color-mix(in srgb, var(--mx-tint-color) 12%, #fffaf0), color-mix(in srgb, var(--mx-tint-color) 80%, #fff) 100%); }
+.mx-page {
+  background:
+    radial-gradient(70% 420px at 0 24%, color-mix(in srgb, var(--mx-tint-color) 34%, transparent), transparent),
+    radial-gradient(70% 420px at 100% 58%, color-mix(in srgb, var(--mx-line) 26%, transparent), transparent),
+    linear-gradient(to bottom, transparent, var(--mx-bg) 90px);
+}
+.mx-names, .mx-num { background: linear-gradient(100deg, #7a5820, #a9823f 28%, #7a5820 52%, #a37b38 76%, #7a5820); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 .16em .08em; }
+.mx-col { mix-blend-mode: normal; }
+.mx-frame { padding: 0; border: 0; outline: 0; border-radius: 0; background: none; box-shadow: none; }
+.mx-frame::before { content: ""; position: absolute; left: 14%; right: 14%; top: 14%; bottom: 8%; border-radius: 160px 160px 0 0; background: radial-gradient(circle at 50% 40%, #fff, var(--mx-card) 60%, color-mix(in srgb, var(--mx-tint-color) 22%, var(--mx-card))); }
+.mx-frame-img { mix-blend-mode: normal; }
+.mx-frame-body .mx-rule { margin: 6px 0; background: var(--mx-accent); }
+.mx-time { margin: 0; font: 600 clamp(20px, 6vw, 26px)/1.25 var(--mx-head); font-variant-numeric: lining-nums; }
+/* The envelope photo has a studio backdrop: show only the envelope. */
+.mx-env { filter: drop-shadow(0 14px 18px rgb(74 47 53 / .2)); }
+.mx-env-img { mix-blend-mode: normal; clip-path: inset(8.8% 9% 9.2% 9.2% round 3px); filter: sepia(.22) brightness(1.06); }
+.mx-couple-art { border: 1px solid var(--mx-line); outline: 1px solid var(--mx-line); outline-offset: 6px; }
+.mx-rsvp { box-shadow: 0 24px 50px rgb(74 47 53 / .1); }
+.mx-controls { transition: transform .35s ease, opacity .35s ease; }
+.mx-controls.is-tucked:not(:focus-within) { transform: translateY(-64px); opacity: 0; pointer-events: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .mx-drift, .mx-petals { display: none; }
   .mx-couple-shine, .mx-prism, .mx-twinkle, .mx-ring-float, .mx-spark, .mx-mote, .mx-hint, .mx-scroll-cue svg { animation: none !important; }

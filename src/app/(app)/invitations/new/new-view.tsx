@@ -9,7 +9,7 @@ import { useInvites } from "@/lib/hooks/use-invites";
 import { TEMPLATES, designFromTemplate, initials, matchColors, paletteFromTheme, templateById, type InviteContent } from "@/lib/domain/invite-studio";
 import { usePlanner } from "@/lib/hooks/use-planner";
 import { CardThumb, TemplateThumb } from "@/components/invite/template-thumb";
-import { ChoiceChips, TextField } from "@/components/ui/fields";
+import { ChoiceChips, TextField, Toggle } from "@/components/ui/fields";
 import { PageHeader, cx } from "@/components/ui/primitives";
 import { PageSkeleton } from "@/components/shell/wedding-gate";
 
@@ -29,7 +29,9 @@ function Wizard() {
   const fromUrl = params.get("template");
   const [templateId, setTemplateId] = useState(TEMPLATES.some((t) => t.id === fromUrl) ? (fromUrl as string) : TEMPLATES[0].id);
   const [step, setStep] = useState(fromUrl ? 1 : 0);
-  const [content, setContent] = useState<InviteContent>(() => weddingContent());
+  const [draft, setContent] = useState<InviteContent>(() => weddingContent());
+  // The garden gate shows one time ("5:00 PM onwards") unless the couple chooses otherwise.
+  const content = useMemo<InviteContent>(() => ({ ...draft, onwards: draft.onwards ?? templateById(templateId).design.opening === "gate" }), [draft, templateId]);
   const [theme] = usePlanner("theme");
   const [colorMode, setColorMode] = useState<"template" | "theme" | "match">(templateById(fromUrl ?? "").design.opening === "gate" ? "theme" : "template");
   const [primary, setPrimary] = useState("#D9B3B8");
@@ -92,10 +94,12 @@ function Wizard() {
                 <TextField label="Bride's name" value={content.brideName} onChange={(v) => set("brideName", v)} />
                 <TextField label="Groom's name" value={content.groomName} onChange={(v) => set("groomName", v)} />
                 <TextField label="Wedding date" type="date" value={content.date} onChange={(v) => set("date", v)} />
-                <TextField label="Starts at" type="time" value={content.time} onChange={(v) => set("time", v)} />
+                {!content.onwards && <TextField label="Starts at" type="time" value={content.time} onChange={(v) => set("time", v)} />}
+                <TextField label="Poruwa / ceremony time" type="time" value={content.ceremonyTime} onChange={(v) => set("ceremonyTime", v)} />
                 <TextField label="Venue" value={content.venueName} onChange={(v) => set("venueName", v)} />
                 <TextField label="Address / town" value={content.address} onChange={(v) => set("address", v)} />
               </div>
+              <Toggle label="Show only this time, as “onwards” (no reception time or day plan)" checked={Boolean(content.onwards)} onChange={(v) => set("onwards", v)} />
             </>
           )}
           {step === 2 && (

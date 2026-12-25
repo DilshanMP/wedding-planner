@@ -46,6 +46,9 @@ await page.waitForURL("**/dashboard");
 await page.goto(`${B}/invitations/new`);
 ok(await page.getByRole("radio").first().getAttribute("aria-checked") === "true" && (await page.getByRole("radio").first().innerText()).includes("Crystal Garden Gate"), "Crystal Garden Gate is the first template");
 await page.goto(`${B}/invitations/new?template=crystal-gate`);
+ok(await page.getByLabel(/Show only this time/).isChecked(), "one time, “onwards”, is the default for the garden gate");
+await page.getByLabel("Wedding date").fill("2027-05-27");
+await page.getByLabel("Poruwa / ceremony time").fill("17:00");
 await page.getByRole("button", { name: "Next", exact: true }).click();
 ok(await page.getByRole("radio", { name: "Our wedding colours" }).getAttribute("aria-checked") === "true", "wedding colours are the default palette");
 await page.getByRole("button", { name: "Next", exact: true }).click();
@@ -100,11 +103,14 @@ if (S) await g.screenshot({ path: `${S}/gate-open.png` });
 const glow = await brightness(g, { x: 160, y: 200, width: 70, height: 60 });
 ok(glow > 170, `rings rise in golden light (brightness ${Math.round(glow)})`);
 ok(((await g.locator(".mx-stage").textContent()) ?? "").includes("GETTING MARRIED"), "card shown on the arch");
+ok(/27 MAY 2027.*5:00 PM onwards/.test((await g.locator(".mx-stage").textContent()) ?? ""), "the card shows the date and “5:00 PM onwards”");
 
-for (const heading of ["Countdown", "Our Story", "Our Wedding Day", "Event Details", "Kindly Reply"]) {
+for (const heading of ["Countdown", "Our Story", "Event Details", "Kindly Reply"]) {
   await g.getByRole("heading", { name: heading }).scrollIntoViewIfNeeded();
   ok(await g.getByRole("heading", { name: heading }).isVisible(), `page shows “${heading}”`);
 }
+ok(await g.locator(".mx-frame").getByText("5:00 PM onwards").isVisible(), "event details show “5:00 PM onwards”");
+ok(await g.getByRole("heading", { name: "Our Wedding Day" }).count() === 0 && await g.getByText(/Reception/).count() === 0, "no other times are shown");
 ok(await g.getByText("A rainy evening at the Galle Fort lighthouse.").isVisible(), "story chapter text appears");
 await g.locator(".ea-input").first().fill("Saman Perera");
 await g.getByText("Joyfully accepts").click();
