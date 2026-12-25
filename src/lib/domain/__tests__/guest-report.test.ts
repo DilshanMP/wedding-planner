@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestCategories } from "../guests";
-import { guestReport, guestReportText } from "../guest-report";
+import { guestListText, guestReport, guestReportText } from "../guest-report";
 import { createSampleWedding } from "../sample-data";
 
 describe("guest report", () => {
@@ -16,6 +16,10 @@ describe("guest report", () => {
     expect(r.unseated.length).toBe(data.guests.length - 3);
     expect(r.alpha.find((x) => x.guest.id === a.id)?.table).toBe("Table 2");
     expect(guestReportText(r, data.wedding)).toContain("TABLE 2");
+    const names = guestListText(r, data.wedding);
+    expect(names).not.toMatch(/table|seated/i);
+    expect(names).toContain(`1. ${r.alpha[0].guest.name}`);
+    expect(names.split("\n")).toHaveLength(4 + data.guests.length);
   });
 
   it("puts used categories first", () => {

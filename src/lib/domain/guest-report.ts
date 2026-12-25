@@ -63,6 +63,17 @@ export function guestReport(data: Pick<WeddingData, "guests" | "planner">, opts:
   };
 }
 
+/** Plain text for WhatsApp: one numbered A–Z list of names, with nothing about tables. */
+export function guestListText(report: GuestReport, wedding: { brideName: string; groomName: string; weddingDate: string; venue: string }): string {
+  return [
+    `💍 ${wedding.brideName} & ${wedding.groomName} — guest list`,
+    `${formatLongDate(wedding.weddingDate)}${wedding.venue ? ` · ${wedding.venue}` : ""}`,
+    `${report.invitations} invitations · ${report.people} people`,
+    "",
+    ...report.alpha.map(({ guest }, i) => `${i + 1}. ${guest.name}${partySize(guest) > 1 ? ` (${partySize(guest)})` : ""}`),
+  ].join("\n").trim();
+}
+
 /** Plain text for WhatsApp: table by table. */
 export function guestReportText(report: GuestReport, wedding: { brideName: string; groomName: string; weddingDate: string; venue: string }): string {
   const lines = [`💍 ${wedding.brideName} & ${wedding.groomName} — guest list`, `${formatLongDate(wedding.weddingDate)}${wedding.venue ? ` · ${wedding.venue}` : ""}`, `${report.invitations} invitations · ${report.people} people`, ""];
