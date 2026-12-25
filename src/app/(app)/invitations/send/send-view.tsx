@@ -193,7 +193,7 @@ function Invitations({ data }: { data: WeddingData }) {
                   const wa = whatsAppLink(g, invitationMessage(wedding, g, linkFor(g)));
                   return (
                     <li key={g.id} className={cx("inv-row", previewId === g.id && "is-on")}>
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0 flex-1 max-sm:basis-full">
                         <div className="flex items-center gap-2">
                           <span className="truncate font-semibold">{g.name}</span>
                           <SideChip side={g.side} />
@@ -216,7 +216,7 @@ function Invitations({ data }: { data: WeddingData }) {
                           </label>
                         </div>
                       </div>
-                      <div className="flex flex-none gap-1">
+                      <div className="flex flex-none gap-1 max-sm:ml-auto">
                         <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5" aria-label={`Preview ${g.name}'s invitation`} title="Preview" onClick={() => { setPreviewId(g.id); setReplay((n) => n + 1); }}>
                           <Eye className="wos-icon" aria-hidden="true" />
                         </button>
