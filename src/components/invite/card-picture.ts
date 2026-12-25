@@ -56,7 +56,7 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const sample = `${kicker} ${c.brideName} ${c.groomName} ${c.inviteMessage} ${date} ${time} ${c.venueName} ${c.address}`;
 
   const [art] = await Promise.all([
-    loadImage("/everafter/gate/frame.webp"),
+    loadImage("/everafter/gate/frame-gold.webp"),
     // Fetch just the font files this text needs (Sinhala fonts load by character range).
     ...[`64px ${script}`, `700 28px ${head}`, `italic 28px ${body}`, `28px ${body}`].map((f) => document.fonts.load(f, sample).catch(() => [])),
   ]);
@@ -67,14 +67,14 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser can't draw the picture.");
 
-  ctx.drawImage(art, 0, 0, W, H);
-  // Tint the ivory carving with the wedding colours (as on the invitation).
-  ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = mix(design.colors.floralA, "#ffffff", 0.15);
+  // Paper in the wedding colours, then the champagne-gold carving on top (as on the invitation).
+  const paper = ctx.createRadialGradient(CX, H * 0.5, 120, CX, H * 0.5, H * 0.62);
+  paper.addColorStop(0, design.colors.card);
+  paper.addColorStop(0.6, design.colors.background);
+  paper.addColorStop(1, mix(design.colors.background, design.colors.floralA, 0.4));
+  ctx.fillStyle = paper;
   ctx.fillRect(0, 0, W, H);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 1;
+  ctx.drawImage(art, 0, 0, W, H);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
