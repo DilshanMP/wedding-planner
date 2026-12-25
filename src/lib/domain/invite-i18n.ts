@@ -1,4 +1,5 @@
-import type { GuestLanguage } from "./invite-studio";
+import type { GuestLanguage, SinhalaText } from "./invite-studio";
+import { joinSinhala, sinhalaName, sinhalaOf } from "./sinhala-text";
 
 /**
  * Words guests see on an invitation, in English and Sinhala. The couple's own
@@ -92,8 +93,8 @@ const EN = {
 export type InviteWords = typeof EN;
 
 const SI: InviteWords = {
-  tapToOpen: "ආරාධනාව විවෘත කිරීමට ස්පර්ශ කරන්න",
-  skip: "සජීවිකරණය මඟහරින්න",
+  tapToOpen: "විවෘත කිරීමට ස්පර්ශ කරන්න",
+  skip: "මඟහරින්න",
   skipShort: "මඟහරින්න",
   scroll: "පහළට",
   invitationFor: "සුබ විවාහ ආරාධනාවක්",
@@ -210,20 +211,38 @@ export function clock(time: string, lang: GuestLanguage = "en"): string {
   return lang === "si" ? `${h < 12 ? "පෙ.ව." : "ප.ව."} ${h12}:${mm}` : `${h12}:${mm} ${h < 12 ? "AM" : "PM"}`;
 }
 
-/** The couple's wording in the guest's language (Sinhala where they wrote it, else English). */
-export function localise<C extends { inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; si?: { inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; closing: string } }>(
-  content: C, closingMessage: string, lang: GuestLanguage | undefined,
-): { content: C; closing: string } {
-  const si = content.si;
-  if (lang !== "si" || !si) return { content, closing: closingMessage };
+interface Localisable {
+  brideName: string;
+  groomName: string;
+  blessing: string;
+  inviteMessage: string;
+  ceremonyTitle: string;
+  receptionTitle: string;
+  dressCode: string;
+  si?: Partial<SinhalaText>;
+}
+
+/** The couple's wording in the guest's language (Sinhala where it is written or known, else English). */
+export function localise<C extends Localisable>(content: C, closingMessage: string, lang: GuestLanguage | undefined): { content: C; closing: string } {
+  if (lang !== "si") return { content, closing: closingMessage };
+  const si = content.si ?? {};
+  const own = (text: string | undefined, fallback: string) => joinSinhala(text?.trim() || fallback);
   return {
     content: {
       ...content,
-      inviteMessage: si.inviteMessage.trim() || content.inviteMessage,
-      ceremonyTitle: si.ceremonyTitle.trim() || content.ceremonyTitle,
-      receptionTitle: si.receptionTitle.trim() || content.receptionTitle,
-      dressCode: si.dressCode.trim() || content.dressCode,
+      brideName: own(si.brideName, sinhalaName(content.brideName)),
+      groomName: own(si.groomName, sinhalaName(content.groomName)),
+      blessing: own(undefined, sinhalaOf(content.blessing)),
+      inviteMessage: own(si.inviteMessage, sinhalaOf(content.inviteMessage)),
+      ceremonyTitle: own(sinhalaOf(si.ceremonyTitle ?? ""), content.ceremonyTitle),
+      receptionTitle: own(si.receptionTitle, content.receptionTitle),
+      dressCode: own(si.dressCode, content.dressCode),
     },
-    closing: si.closing.trim() || closingMessage,
+    closing: own(si.closing, sinhalaOf(closingMessage)),
   };
+}
+
+/** The two names in reading order: the groom's name comes first in Sinhala, the bride's in English. */
+export function coupleNames(content: Pick<Localisable, "brideName" | "groomName">, lang: GuestLanguage | undefined): [string, string] {
+  return lang === "si" ? [content.groomName, content.brideName] : [content.brideName, content.groomName];
 }

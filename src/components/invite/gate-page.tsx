@@ -5,7 +5,7 @@ import { motion, useReducedMotion } from "motion/react";
 import { CalendarPlus, MapPin, RotateCcw } from "lucide-react";
 import { countdown } from "@/lib/domain/digital-invite";
 import { googleCalendarUrl, mapLink, startInstant } from "@/lib/domain/invite-links";
-import { clock, localise, longDate, words, type InviteWords } from "@/lib/domain/invite-i18n";
+import { clock, coupleNames, localise, longDate, words, type InviteWords } from "@/lib/domain/invite-i18n";
 import type { GuestLanguage, InviteContent, InviteDesign, StoryIcon } from "@/lib/domain/invite-studio";
 import { ActionBar, RsvpForm, saveCalendarFile, useNow, type RsvpHandler } from "./invitation-page";
 import { Butterflies } from "./butterflies";
@@ -24,31 +24,43 @@ function Rise({ children, className, delay = 0 }: { children: ReactNode; classNa
   );
 }
 
-/** The couple in carved plaster — he in Ariya Sinhala dress, she in a Kandyan osariya. */
-function Couple({ content, w }: { content: InviteContent; w: InviteWords }) {
+/** The two names, one above the other, so they stay centred at any length. */
+function Names({ names, as: Tag = "h2" }: { names: [string, string]; as?: "h2" | "p" }) {
+  return (
+    <Tag className="mx-names">
+      <span>{names[0]}</span> <span className="mx-amp">&amp;</span> <span>{names[1]}</span>
+    </Tag>
+  );
+}
+
+/** The couple carved in stone — he in Ariya Sinhala dress, she in a Kandyan osariya — or their own picture. */
+function Couple({ names, picture, w }: { names: [string, string]; picture?: string | null; w: InviteWords }) {
   const reduce = useReducedMotion();
   return (
     <section className="mx-section mx-couple">
       <motion.div className="mx-couple-art" initial={reduce ? false : { opacity: 0, scale: 0.94, y: 40 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={`${ART}/couple-ariya.webp`} alt={`${content.brideName} and ${content.groomName}`} loading="lazy" />
-        <div className="mx-tint" aria-hidden="true" />
+        <img src={picture || `${ART}/couple-stone.webp`} alt={names.join(" & ")} loading="lazy" />
         <span className="mx-couple-shine" aria-hidden="true" />
       </motion.div>
       <p className="mx-caps mx-soft">{w.ourCouple}</p>
-      <h2 className="mx-script mx-script--lg mx-names">{content.brideName} &amp; {content.groomName}</h2>
+      <Names names={names} />
     </section>
   );
 }
 
-function Message({ content, design, w }: { content: InviteContent; design: InviteDesign; w: InviteWords }) {
+/** A ribbon-tied envelope: the ribbon comes away, the flap lifts and the letter slides out. */
+function Message({ content, names, design, w }: { content: InviteContent; names: [string, string]; design: InviteDesign; w: InviteWords }) {
   const [open, setOpen] = useState(false);
   return (
     <motion.section className="mx-section mx-message" onViewportEnter={() => setTimeout(() => setOpen(true), 400)} viewport={{ once: true, amount: 0.5 }}>
       <button type="button" className={`mx-env${open ? " is-open" : ""}`} onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? w.closeMessage : w.openMessage}>
-        <span className="mx-env-letter" aria-hidden="true"><span>♡</span></span>
+        <span className="mx-env-part mx-env-flap" aria-hidden="true" />
+        <span className="mx-env-part mx-env-back" aria-hidden="true" />
+        <span className="mx-env-letter" aria-hidden="true"><span>{names[0]}<i>&amp;</i>{names[1]}</span></span>
+        <span className="mx-env-part mx-env-pocket" aria-hidden="true" />
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={`${ART}/envelope.webp`} alt="" className="mx-env-img" loading="lazy" />
+        <img src={`${ART}/envelope-tied.webp`} alt="" className="mx-env-tied" loading="lazy" />
         {open && <Butterflies design={design} />}
       </button>
       <p className="mx-caps">{w.messageForYou}</p>
@@ -218,13 +230,14 @@ export function GatePage({ content: raw, design, rsvp, shareUrl, onReplay, start
 }) {
   const w = words(lang);
   const { content, closing } = localise(raw, design.closingMessage, lang);
+  const names = coupleNames(content, lang);
   const rsvpRef = useRef<HTMLDivElement>(null);
   const url = shareUrl ?? (typeof window !== "undefined" ? window.location.href : "");
   const photo = design.photo.src && (design.photo.placement === "reveal" || design.photo.placement === "both") ? design.photo.src : null;
   return (
     <article className="mx-page">
-      <Couple content={content} w={w} />
-      <Message content={content} design={design} w={w} />
+      <Couple names={names} picture={design.couplePicture} w={w} />
+      <Message content={content} names={names} design={design} w={w} />
       {design.showCountdown && <Count content={content} w={w} />}
       {photo && (
         <Rise className="mx-section">
@@ -259,7 +272,7 @@ export function GatePage({ content: raw, design, rsvp, shareUrl, onReplay, start
       )}
       <Rise className="mx-section mx-closing">
         <p className="mx-body mx-italic">{closing}</p>
-        <p className="mx-script mx-script--lg mx-names">{content.brideName} &amp; {content.groomName}</p>
+        <Names names={names} as="p" />
         {!startOpen && <button type="button" className="ea-link" onClick={onReplay}><RotateCcw aria-hidden="true" className="ea-ico" /> {w.watchAgain}</button>}
         <p className="ea-made">{w.madeWith}</p>
       </Rise>
