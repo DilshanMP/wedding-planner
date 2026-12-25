@@ -1,15 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { linkMetadata } from "@/lib/link-preview";
 import { InviteView } from "./invite-view";
 
-export const metadata: Metadata = {
-  title: "You're invited 💌",
-  description: "Open your wedding invitation.",
-  robots: { index: false, follow: false },
-  // The picture comes from opengraph-image.jpg beside this page.
-  openGraph: { title: "You're invited 💌", description: "Open your wedding invitation.", type: "website" },
-  twitter: { card: "summary_large_image" },
-};
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  return linkMetadata(searchParams);
+}
 
 export default function InvitePage() {
   return (

@@ -673,12 +673,22 @@ export function hasUnpublishedChanges(project: InviteProject): boolean {
   return Boolean(project.publishedAt && project.updatedAt > project.publishedAt);
 }
 
-export function inviteLink(origin: string, slug: string): string {
-  return `${origin}/i/${slug}`;
+/** The shared link; `to` picks the greeting on the doors and on the picture chats show. */
+export function inviteLink(origin: string, slug: string, to: AddressKind | "none" = "none"): string {
+  return `${origin}/i/${slug}${to === "none" ? "" : `?to=${to}`}`;
 }
 
-export function shareMessage(content: InviteContent, link: string): string {
-  return `💌 ${content.brideName} & ${content.groomName} are getting married!\n\nTap to open our invitation (sound on 🎶):\n${link}`;
+/** The picture chats show for a link: the closed doors, "an invitation" and who it is for. */
+export function linkPicture(to: AddressKind | "none" | null): string {
+  return `/everafter/gate/link-${to ?? "none"}.jpg`;
+}
+
+/** The words sent with a link. They don't say whose invitation it is or for what: that is for the doors to reveal. */
+export function shareMessage(link: string, to: AddressKind | "none" | null = null, lang: GuestLanguage = "en"): string {
+  const who = to && to !== "none" ? ADDRESS_TEXT[to][lang] : null;
+  return lang === "si"
+    ? `💌 ${who ? `${who} ` : ""}ආරාධනාවයි\n\nවිවෘත කරන්න පින්තූරය ස්පර්ශ කරන්න 🎶\n${link}`
+    : `💌 An invitation${who ? ` for ${who}` : ""}\n\nTap the picture to open it 🎶\n${link}`;
 }
 
 /** Validate a guest's reply before it's sent (the server checks again). */

@@ -49,6 +49,8 @@ export interface ExperienceProps {
   /** Mute music (editor preview). */
   silent?: boolean;
   onOpen?: () => void;
+  /** Guests arrive by tapping the closed doors in a chat, so the garden gate opens by itself after a moment. */
+  autoOpen?: boolean;
 }
 
 /** Envelope or garden-gate opening, as the design chooses. */

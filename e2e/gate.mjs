@@ -65,6 +65,18 @@ await page.getByRole("button", { name: "Publish", exact: true }).click();
 const link = await page.getByLabel("Invitation link").inputValue();
 ok(/\/i\//.test(link), `published ${link}`);
 
+// What chats show for the link: the closed doors and who it's for, never the names or the date.
+await page.getByRole("radiogroup", { name: "This link is for" }).getByRole("radio", { name: "You Both" }).click();
+const linkBoth = await page.getByLabel("Invitation link").inputValue();
+ok(linkBoth === `${link}?to=both`, "choosing “You Both” makes the link for two");
+ok(await page.getByRole("img", { name: /for You Both/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200; }), "and shows the picture the chat will show");
+for (const to of ["you", "both", "family", "none"]) {
+  const html = await (await fetch(to === "none" ? link : `${link}?to=${to}`, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
+  const top = html.split("</head>")[0];
+  const og = /property="og:image" content="([^"]+)"/.exec(top)?.[1];
+  ok(og?.endsWith(`link-${to}.jpg`) && (await fetch(og)).headers.get("content-type") === "image/jpeg" && !/Nethmi|Kasun|wedding/i.test(/property="og:title" content="[^"]+"[\s\S]*?og:description" content="[^"]+"/.exec(top)[0]), `chat picture for “${to}”`);
+}
+
 // The card can be sent as a picture, without a link (saved here; phones open the share sheet).
 await page.evaluate(() => { navigator.canShare = undefined; });
 const [pic] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Share the card as a picture" }).click()]);
@@ -134,6 +146,21 @@ await g.getByText("Joyfully accepts").click();
 await g.getByRole("button", { name: "Send my reply" }).click();
 await g.getByText("We can't wait to see you!").waitFor();
 ok(true, "guest reply sent from the garden-gate invitation");
+
+// Arriving from the chat, the doors open by themselves; the music waits for a touch.
+const auto = await ctx.newPage();
+await auto.setViewportSize({ width: 390, height: 844 });
+watch(auto);
+await auto.goto(link);
+await auto.locator('.mx-root[data-phase="0"]').waitFor();
+await auto.locator('.mx-root:not([data-phase="0"])').waitFor({ timeout: 9000 });
+ok(true, "the doors open by themselves");
+const waiting = auto.getByRole("button", { name: "Turn music on" });
+ok((await waiting.innerText()).includes("Play music"), "a button offers the music");
+const autoTrack = auto.waitForResponse((r) => r.url().endsWith("/everafter/music/evening.mp3"));
+await waiting.click();
+ok((await autoTrack).ok() && await auto.getByRole("button", { name: "Turn music off" }).isVisible(), "touching it starts the music");
+await auto.close();
 
 ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 await browser.close();

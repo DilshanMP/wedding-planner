@@ -104,7 +104,7 @@ export function PublishPanel({ project, isMain, cloud, onPublish, onUnpublish, o
           </button>
           {live && <button type="button" className="wos-btn wos-btn--ghost" disabled={busy !== null} onClick={() => run("unpublish", onUnpublish)}>Take offline</button>}
         </div>
-        {live && project.slug && <SharePanel slug={project.slug} content={project.content} />}
+        {live && project.slug && <SharePanel slug={project.slug} design={project.design} />}
         {isMain ? (
           <p className="m-0 flex items-center gap-1.5 text-[13px] text-ink-muted"><Star className="size-4 text-champagne-700" aria-hidden="true" />Personal guest links (Send to guests) use this design.</p>
         ) : (

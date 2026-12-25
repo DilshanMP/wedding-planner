@@ -6,7 +6,7 @@ import { CalendarPlus, Check, Clock3, Copy, MapPin, MessageCircle, Phone, Rotate
 import { countdown } from "@/lib/domain/digital-invite";
 import { formatDate } from "@/lib/domain/dates";
 import { calendarFile, googleCalendarUrl, mapLink, placeOf, startInstant } from "@/lib/domain/invite-links";
-import { checkRsvp, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
+import { checkRsvp, shareMessage, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
 import { clock, localise, longDate, words } from "@/lib/domain/invite-i18n";
 import type { GuestReply } from "@/lib/data/published";
 import { celebrate } from "@/lib/confetti";
@@ -176,7 +176,7 @@ export function ActionBar({ content, shareUrl, onRsvp, lang }: { content: Invite
       {map && <a href={map} target="_blank" rel="noopener noreferrer"><MapPin aria-hidden="true" />{w.barLocation}</a>}
       <a href={googleCalendarUrl(content)} target="_blank" rel="noopener noreferrer"><CalendarPlus aria-hidden="true" />{w.barCalendar}</a>
       <button type="button" onClick={() => void share()}>{copied ? <><Copy aria-hidden="true" />{w.barCopied}</> : <><Share2 aria-hidden="true" />{w.barShare}</>}</button>
-      <a href={`https://wa.me/?text=${encodeURIComponent(`${content.brideName} & ${content.groomName}'s wedding invitation 💌 ${shareUrl}`)}`} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp"><MessageCircle aria-hidden="true" />WhatsApp</a>
+      <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(shareUrl, null, lang))}`} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp"><MessageCircle aria-hidden="true" />WhatsApp</a>
     </nav>
   );
 }

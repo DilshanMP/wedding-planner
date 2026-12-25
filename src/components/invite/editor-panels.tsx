@@ -443,7 +443,7 @@ function CouplePicture({ p, change, onError }: { p: InviteProject; change: Chang
         }
       }} />
       {/* eslint-disable-next-line @next/next/no-img-element -- local data URL or static art */}
-      <img src={own || "/everafter/gate/couple-stone.webp"} alt={own ? "Your couple picture" : "The carved couple"} className="mx-auto aspect-[836/1140] w-full max-w-[200px] rounded-[var(--radius-lg)] border border-line object-cover" />
+      <img src={own || "/everafter/gate/couple-portrait.webp"} alt={own ? "Your couple picture" : "The carved couple"} className="mx-auto aspect-[836/1140] w-full max-w-[200px] rounded-[var(--radius-lg)] border border-line object-cover" />
       <div className="flex flex-wrap gap-2">
         <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" disabled={busy} onClick={() => input.current?.click()}><ImagePlus className="wos-icon" aria-hidden="true" />{busy ? "Adding…" : own ? "Change picture" : "Use our own picture"}</button>
         {own && <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => set((x) => ({ ...x, couplePicture: null }), "couple")}><Trash2 className="wos-icon" aria-hidden="true" />Use the carved couple</button>}
