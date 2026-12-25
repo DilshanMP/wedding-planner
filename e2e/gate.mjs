@@ -105,12 +105,25 @@ ok(glow > 170, `rings rise in golden light (brightness ${Math.round(glow)})`);
 ok(((await g.locator(".mx-stage").textContent()) ?? "").includes("GETTING MARRIED"), "card shown on the arch");
 ok(/27 MAY 2027.*5:00 PM onwards/.test((await g.locator(".mx-stage").textContent()) ?? ""), "the card shows the date and “5:00 PM onwards”");
 
-for (const heading of ["Countdown", "Our Story", "Event Details", "Kindly Reply"]) {
+ok(await g.locator(".mx-ring-spin").count() === 1, "the rings turn");
+const top = () => g.locator(".mx-scroll").evaluate((el) => el.scrollTop);
+await g.waitForFunction(() => document.querySelector(".mx-scroll").scrollTop > 60, null, { timeout: 8000 });
+ok(true, "the page glides down by itself");
+await g.mouse.move(195, 400);
+await g.mouse.wheel(0, 40);
+await g.waitForTimeout(400);
+const held = await top();
+await g.waitForTimeout(700);
+ok(Math.abs((await top()) - held) < 3, "touching or scrolling stops the glide");
+await g.locator(".mx-env").scrollIntoViewIfNeeded();
+await g.locator(".mx-butterfly").first().waitFor({ state: "attached", timeout: 4000 });
+ok(await g.locator(".mx-butterfly").count() > 10, "butterflies fly out of the envelope");
+for (const heading of ["Countdown", "Our Story", "Our Wedding Day", "Event Details", "Kindly Reply"]) {
   await g.getByRole("heading", { name: heading }).scrollIntoViewIfNeeded();
   ok(await g.getByRole("heading", { name: heading }).isVisible(), `page shows “${heading}”`);
 }
 ok(await g.locator(".mx-frame").getByText("5:00 PM onwards").isVisible(), "event details show “5:00 PM onwards”");
-ok(await g.getByRole("heading", { name: "Our Wedding Day" }).count() === 0 && await g.getByText(/Reception/).count() === 0, "no other times are shown");
+ok(await g.getByText(/Reception/).count() === 0, "no other times are shown");
 ok(await g.getByText("A rainy evening at the Galle Fort lighthouse.").isVisible(), "story chapter text appears");
 await g.locator(".ea-input").first().fill("Saman Perera");
 await g.getByText("Joyfully accepts").click();

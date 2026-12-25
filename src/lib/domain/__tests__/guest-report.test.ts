@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { guestCategories } from "../guests";
-import { guestListText, guestReport, guestReportText } from "../guest-report";
+import { guestListText, guestReport, guestReportText, guestsBySide } from "../guest-report";
 import { createSampleWedding } from "../sample-data";
 
 describe("guest report", () => {
@@ -18,8 +18,14 @@ describe("guest report", () => {
     expect(guestReportText(r, data.wedding)).toContain("TABLE 2");
     const names = guestListText(r, data.wedding);
     expect(names).not.toMatch(/table|seated/i);
-    expect(names).toContain(`1. ${r.alpha[0].guest.name}`);
-    expect(names.split("\n")).toHaveLength(4 + data.guests.length);
+    // Every guest appears once, under their own side.
+    const sides = guestsBySide(r);
+    expect(sides.flatMap((s) => s.guests)).toHaveLength(data.guests.length);
+    expect(names.split("\n")).toHaveLength(3 + sides.length * 2 + data.guests.length);
+    const bride = guestReport(data, { side: "bride" });
+    expect(bride.alpha.every((x) => x.guest.side === "bride")).toBe(true);
+    expect(guestListText(bride, data.wedding)).toContain("BRIDE'S SIDE");
+    expect(guestListText(bride, data.wedding)).not.toContain("GROOM'S SIDE");
   });
 
   it("puts used categories first", () => {

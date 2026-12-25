@@ -66,7 +66,15 @@ describe("one ceremony time, onwards", () => {
     expect(startInstant({ ...c, onwards: false }).toISOString()).toBe("2027-05-27T10:30:00.000Z");
   });
 
-  it("stays off for invitations saved before the option existed", () => {
+  it("runs until midnight in the calendar", () => {
+    const c = { ...contentFromWedding(wedding), ceremonyTime: "17:00", onwards: true };
+    expect(calendarFile(c, "x")).toContain("DTEND:20270527T183000Z");
+  });
+
+  it("is on for saved garden-gate invitations unless turned off, and off for the others", () => {
+    const gate = { templateId: "crystal-gate" };
+    const saved = normalizeInvites({ projects: [{ id: "a", design: gate } as never, { id: "b", design: gate, content: { onwards: false } } as never] }, now).projects;
+    expect(saved.map((p) => p.content.onwards)).toEqual([true, false]);
     expect(normalizeInvites({ projects: [{ id: "x" } as never] }, now).projects[0].content.onwards).toBeFalsy();
   });
 

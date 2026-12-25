@@ -12,6 +12,11 @@ export function startInstant(c: Pick<InviteContent, "date" | "time" | "ceremonyT
 
 function endInstant(c: InviteContent): Date {
   const start = startInstant(c);
+  // "Onwards" celebrations run until midnight.
+  if (c.onwards) {
+    const midnight = new Date(weddingInstant(c.date, "00:00").getTime() + 24 * 3600_000);
+    if (midnight > start) return midnight;
+  }
   return new Date(start.getTime() + 6 * 3600_000);
 }
 

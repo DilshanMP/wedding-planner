@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ClipboardCopy, FileSpreadsheet, Printer, Share2 } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
-import { guestListText, guestReport, guestReportText } from "@/lib/domain/guest-report";
+import { SIDE_HEADING, guestListText, guestReport, guestReportText, guestsBySide } from "@/lib/domain/guest-report";
 import { SIDE_LABEL, partySize } from "@/lib/domain/guests";
 import { formatLongDate } from "@/lib/domain/dates";
 import { RSVP_LABEL } from "@/lib/domain/catalog";
-import type { WeddingData } from "@/lib/domain/types";
+import type { Side, WeddingData } from "@/lib/domain/types";
 import { downloadXlsx } from "@/lib/xlsx";
 import { cx } from "@/components/ui/primitives";
-import { Toggle } from "@/components/ui/fields";
+import { ChoiceChips, Toggle } from "@/components/ui/fields";
 import { PageSkeleton } from "@/components/shell/wedding-gate";
 import { useToast } from "@/components/shell/toast";
 
@@ -25,19 +25,22 @@ function Report({ data }: { data: WeddingData }) {
   const toast = useToast();
   const [view, setView] = useState<"names" | "tables" | "alpha">("names");
   const [attendingOnly, setAttendingOnly] = useState(false);
+  const [side, setSide] = useState<Side | "all">("all");
   const { wedding } = data;
-  const r = guestReport(data, { attendingOnly });
+  const r = guestReport(data, { attendingOnly, side: side === "all" ? undefined : side });
+  const hasShared = data.guests.some((g) => g.side === "both");
   // Copy, WhatsApp, Excel and print all follow the chosen layout.
   const text = view === "names" ? guestListText(r, wedding) : guestReportText(r, wedding);
-  const fileBase = `guest-list-${wedding.brideName}-${wedding.groomName}`.toLowerCase().replace(/\s+/g, "-");
+  const fileBase = `guest-list-${wedding.brideName}-${wedding.groomName}${side === "all" ? "" : `-${side}-side`}`.toLowerCase().replace(/\s+/g, "-");
 
   const excel = () =>
     downloadXlsx(`${fileBase}.xlsx`, view === "names" ? [
-      {
-        name: "Guest list",
-        rows: [["No.", "Guest", "People", "Side", "Category", "RSVP"], ...r.alpha.map(({ guest: g }, i) => [i + 1, g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp]])],
-        widths: [6, 32, 8, 10, 18, 14],
-      },
+      // One sheet per side.
+      ...guestsBySide(r).map((s) => ({
+        name: SIDE_HEADING[s.side].replace("'", ""),
+        rows: [["No.", "Guest", "People", "Category", "RSVP"], ...s.guests.map((g, i) => [i + 1, g.name, partySize(g), g.category, RSVP_LABEL[g.rsvp]])],
+        widths: [6, 32, 8, 18, 14],
+      })),
     ] : [
       {
         name: "By table",
@@ -77,9 +80,13 @@ function Report({ data }: { data: WeddingData }) {
         <Toggle label="Only guests who said yes" checked={attendingOnly} onChange={setAttendingOnly} />
       </div>
 
+      <div className="no-print">
+        <ChoiceChips label="Whose guests" value={side} onChange={setSide} options={[{ value: "all", label: "Everyone" }, { value: "bride", label: "Bride's side" }, { value: "groom", label: "Groom's side" }, ...(hasShared ? [{ value: "both" as const, label: "Both sides" }] : [])]} />
+      </div>
+
       <article className="greport">
         <header className="greport-head">
-          <span className="greport-over">Guest list</span>
+          <span className="greport-over">Guest list{side === "all" ? "" : ` · ${SIDE_HEADING[side]}`}</span>
           <h1 className="greport-names">{wedding.brideName} <i>&amp;</i> {wedding.groomName}</h1>
           <p className="greport-sub">{formatLongDate(wedding.weddingDate)}{wedding.venue ? ` · ${wedding.venue}` : ""}</p>
           <div className="greport-stats">
@@ -92,16 +99,22 @@ function Report({ data }: { data: WeddingData }) {
         </header>
 
         {view === "names" ? (
-          <ol className="greport-alpha greport-names-list">
-            {r.alpha.map(({ guest }, i) => (
-              <li key={guest.id}>
-                <span className="greport-no">{i + 1}</span>
-                <i className={`greport-dot greport-dot--${guest.side}`} title={`${SIDE_LABEL[guest.side]} side`} aria-label={`${SIDE_LABEL[guest.side]} side`} />
-                <span className="min-w-0 flex-1 break-words">{guest.name}</span>
-                {partySize(guest) > 1 && <small>×{partySize(guest)}</small>}
-              </li>
+          <div className="greport-sides">
+            {guestsBySide(r).map((s) => (
+              <section key={s.side} aria-label={SIDE_HEADING[s.side]}>
+                <h2 className="greport-side"><i className={`greport-dot greport-dot--${s.side}`} aria-hidden="true" />{SIDE_HEADING[s.side]}<small>{s.guests.length} invitations · {s.people} people</small></h2>
+                <ol className="greport-alpha greport-names-list">
+                  {s.guests.map((g, i) => (
+                    <li key={g.id}>
+                      <span className="greport-no">{i + 1}</span>
+                      <span className="min-w-0 flex-1 break-words">{g.name}</span>
+                      {partySize(g) > 1 && <small>×{partySize(g)}</small>}
+                    </li>
+                  ))}
+                </ol>
+              </section>
             ))}
-          </ol>
+          </div>
         ) : view === "tables" ? (
           <div className="greport-tables">
             {r.tables.map((t, i) => (

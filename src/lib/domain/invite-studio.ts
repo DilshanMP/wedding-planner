@@ -504,10 +504,12 @@ export function normalizeProject(p: Partial<InviteProject> & { id: ID }, now: st
   const base = designFromTemplate(p.design?.templateId ?? "ivory-champagne");
   const d = (p.design ?? {}) as Partial<InviteDesign>;
   const c = contentFromWedding({ brideName: "", groomName: "", weddingDate: now.slice(0, 10), venue: "", location: "" });
+  // Garden-gate invitations show one time ("5:00 PM onwards") unless the couple turned that off.
+  const onwards = p.content?.onwards ?? (d.opening ?? base.opening) === "gate";
   return {
     id: p.id,
     name: p.name ?? "Our invitation",
-    content: { ...c, ...(p.content ?? {}), si: { ...c.si, ...(p.content?.si ?? {}) } },
+    content: { ...c, ...(p.content ?? {}), onwards, si: { ...c.si, ...(p.content?.si ?? {}) } },
     design: {
       ...base,
       ...d,
