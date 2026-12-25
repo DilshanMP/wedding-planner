@@ -141,7 +141,7 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   }
   if (c.venueName) {
     y += 58;
-    fit(c.venueName, (s) => `${si ? "" : "italic "}600 ${s}px ${head}`, 42, 580);
+    fit(c.venueName, (s) => `700 ${s}px ${head}`, 50, 580);
     ctx.fillText(c.venueName, CX, y);
   }
   if (c.address && y < 1190) {

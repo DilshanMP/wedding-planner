@@ -8,6 +8,7 @@ import { googleCalendarUrl, mapLink, startInstant } from "@/lib/domain/invite-li
 import { clock, localise, longDate, words, type InviteWords } from "@/lib/domain/invite-i18n";
 import type { GuestLanguage, InviteContent, InviteDesign, StoryIcon } from "@/lib/domain/invite-studio";
 import { ActionBar, RsvpForm, saveCalendarFile, useNow, type RsvpHandler } from "./invitation-page";
+import { Butterflies } from "./butterflies";
 import { DressFigures, Sketch, sketchFor, type GateIds, type GateTints, type SketchName } from "./gate-art";
 
 const ART = "/everafter/gate";
@@ -40,7 +41,7 @@ function Couple({ content, w }: { content: InviteContent; w: InviteWords }) {
   );
 }
 
-function Message({ content, w }: { content: InviteContent; w: InviteWords }) {
+function Message({ content, design, w }: { content: InviteContent; design: InviteDesign; w: InviteWords }) {
   const [open, setOpen] = useState(false);
   return (
     <motion.section className="mx-section mx-message" onViewportEnter={() => setTimeout(() => setOpen(true), 400)} viewport={{ once: true, amount: 0.5 }}>
@@ -48,6 +49,7 @@ function Message({ content, w }: { content: InviteContent; w: InviteWords }) {
         <span className="mx-env-letter" aria-hidden="true"><span>♡</span></span>
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
         <img src={`${ART}/envelope.webp`} alt="" className="mx-env-img" loading="lazy" />
+        {open && <Butterflies design={design} />}
       </button>
       <p className="mx-caps">{w.messageForYou}</p>
       <motion.div className="mx-message-body" initial={false} animate={{ opacity: open ? 1 : 0, y: open ? 0 : 12 }} transition={{ duration: 0.8 }}>
@@ -113,7 +115,19 @@ function Story({ content, w }: { content: InviteContent; w: InviteWords }) {
 }
 
 function Day({ content, design, w, lang }: { content: InviteContent; design: InviteDesign; w: InviteWords; lang: GuestLanguage }) {
-  if (content.onwards) return null;
+  if (content.onwards) {
+    if (!content.ceremonyTitle) return null;
+    return (
+      <Rise className="mx-section">
+        <h2 className="mx-script">{w.weddingDay}</h2>
+        <p className="mx-small">{longDate(content.date, lang)}</p>
+        <Sketch name={sketchFor(content.ceremonyTitle)} className="mx-sketch mx-sketch--lg" />
+        <h3 className="mx-script mx-script--md">{content.ceremonyTitle}</h3>
+        {content.ceremonyTime && <p className="mx-time">{w.onwards(clock(content.ceremonyTime, lang))}</p>}
+        {content.venueName && <p className="mx-venue">{content.venueName}</p>}
+      </Rise>
+    );
+  }
   const fromPlan = design.showDayPlan ? content.moments.filter((m) => m.title.trim()) : [];
   const items = fromPlan.length
     ? fromPlan
@@ -169,14 +183,14 @@ function Details({ content, w, lang }: { content: InviteContent; w: InviteWords;
               ) : (
                 <p className="mx-caps">{w.at(content.ceremonyTitle, content.ceremonyTime ? clock(content.ceremonyTime, lang) : "")}</p>
               )}
-              {ceremonyPlace && <p className="mx-script mx-script--sm">{ceremonyPlace}</p>}
+              {ceremonyPlace && <p className="mx-venue">{ceremonyPlace}</p>}
             </>
           )}
           {!content.onwards && content.receptionTitle && (
             <>
               <span className="mx-rule" aria-hidden="true" />
               <p className="mx-caps">{w.at(content.receptionTitle, content.receptionTime ? clock(content.receptionTime, lang) : "")}</p>
-              {receptionPlace && <p className="mx-script mx-script--sm">{receptionPlace}</p>}
+              {receptionPlace && <p className="mx-venue">{receptionPlace}</p>}
             </>
           )}
         </div>
@@ -210,7 +224,7 @@ export function GatePage({ content: raw, design, rsvp, shareUrl, onReplay, start
   return (
     <article className="mx-page">
       <Couple content={content} w={w} />
-      <Message content={content} w={w} />
+      <Message content={content} design={design} w={w} />
       {design.showCountdown && <Count content={content} w={w} />}
       {photo && (
         <Rise className="mx-section">

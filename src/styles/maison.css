@@ -220,6 +220,23 @@
 .mx-frame-img { mix-blend-mode: normal; }
 .mx-frame-body .mx-rule { margin: 6px 0; background: var(--mx-accent); }
 .mx-time { margin: 0; font: 600 clamp(20px, 6vw, 26px)/1.25 var(--mx-head); font-variant-numeric: lining-nums; }
+.mx-venue { margin: 0; font: 700 clamp(21px, 6.2vw, 28px)/1.25 var(--mx-head); color: var(--mx-ink); overflow-wrap: anywhere; }
+.mx-sketch--lg { width: 84px; height: 84px; padding: 12px; margin: 10px 0 4px; color: var(--mx-accent); }
+/* The rings turn slowly about their upright axis (flat art, so the turn is a squeeze). */
+.mx-ring-spin { transform-box: fill-box; transform-origin: center; animation: mx-ring-spin 5s infinite; }
+@keyframes mx-ring-spin {
+  0% { transform: scaleX(1); animation-timing-function: cubic-bezier(.36, 0, .64, .36); }
+  25% { transform: scaleX(.06); animation-timing-function: cubic-bezier(.36, .64, .64, 1); }
+  50% { transform: scaleX(-1); animation-timing-function: cubic-bezier(.36, 0, .64, .36); }
+  75% { transform: scaleX(-.06); animation-timing-function: cubic-bezier(.36, .64, .64, 1); }
+  100% { transform: scaleX(1); }
+}
+/* Butterflies leaving the envelope */
+.mx-butterflies { position: absolute; left: 50%; top: 34%; z-index: 3; width: 0; height: 0; pointer-events: none; }
+.mx-butterfly { position: absolute; left: 0; top: 0; filter: drop-shadow(0 4px 4px rgb(74 47 53 / .18)); }
+.mx-butterfly svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.mx-wing { transform-box: view-box; transform-origin: 20px 20px; animation: mx-flap .34s ease-in-out infinite alternate; }
+@keyframes mx-flap { from { transform: scaleX(1); } to { transform: scaleX(.28); } }
 /* The envelope photo has a studio backdrop: show only the envelope. */
 .mx-env { filter: drop-shadow(0 14px 18px rgb(74 47 53 / .2)); }
 .mx-env-img { mix-blend-mode: normal; clip-path: inset(8.8% 9% 9.2% 9.2% round 3px); filter: sepia(.22) brightness(1.06); }
@@ -230,7 +247,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mx-drift, .mx-petals { display: none; }
-  .mx-couple-shine, .mx-prism, .mx-twinkle, .mx-ring-float, .mx-spark, .mx-mote, .mx-hint, .mx-scroll-cue svg { animation: none !important; }
+  .mx-couple-shine, .mx-prism, .mx-twinkle, .mx-ring-float, .mx-ring-spin, .mx-spark, .mx-mote, .mx-hint, .mx-scroll-cue svg { animation: none !important; }
   .mx-twinkle, .mx-spark { opacity: .6; }
 }
 }

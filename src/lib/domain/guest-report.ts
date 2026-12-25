@@ -1,6 +1,6 @@
 import { formatLongDate } from "./dates";
 import { SIDE_LABEL, partySize } from "./guests";
-import type { Guest, ID, WeddingData } from "./types";
+import type { Guest, ID, Side, WeddingData } from "./types";
 
 /**
  * A shareable guest list: who sits at which table, plus an A–Z list guests
@@ -40,8 +40,9 @@ const tableOrder = (a: string, b: string) => {
   return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 };
 
-export function guestReport(data: Pick<WeddingData, "guests" | "planner">, opts: { attendingOnly?: boolean } = {}): GuestReport {
-  const guests = data.guests.filter((g) => (opts.attendingOnly ? g.rsvp === "yes" : g.rsvp !== "no")).sort((a, b) => a.name.localeCompare(b.name));
+export function guestReport(data: Pick<WeddingData, "guests" | "planner">, opts: { attendingOnly?: boolean; side?: Side } = {}): GuestReport {
+  const all = opts.side ? data.guests.filter((g) => g.side === opts.side) : data.guests;
+  const guests = all.filter((g) => (opts.attendingOnly ? g.rsvp === "yes" : g.rsvp !== "no")).sort((a, b) => a.name.localeCompare(b.name));
   const tables = tableOf(data);
   const byTable = new Map<string, Guest[]>();
   const unseated: Guest[] = [];
@@ -57,20 +58,33 @@ export function guestReport(data: Pick<WeddingData, "guests" | "planner">, opts:
     alpha: guests.map((g) => ({ guest: g, table: tables.get(g.id) ?? "" })),
     invitations: guests.length,
     people: guests.reduce((n, g) => n + partySize(g), 0),
-    attending: data.guests.filter((g) => g.rsvp === "yes").reduce((n, g) => n + partySize(g), 0),
-    pending: data.guests.filter((g) => g.rsvp === "pending" || g.rsvp === "maybe").reduce((n, g) => n + partySize(g), 0),
-    declined: data.guests.filter((g) => g.rsvp === "no").reduce((n, g) => n + partySize(g), 0),
+    attending: all.filter((g) => g.rsvp === "yes").reduce((n, g) => n + partySize(g), 0),
+    pending: all.filter((g) => g.rsvp === "pending" || g.rsvp === "maybe").reduce((n, g) => n + partySize(g), 0),
+    declined: all.filter((g) => g.rsvp === "no").reduce((n, g) => n + partySize(g), 0),
   };
 }
 
-/** Plain text for WhatsApp: one numbered A–Z list of names, with nothing about tables. */
+export const SIDE_HEADING: Record<Side, string> = { bride: "Bride's side", groom: "Groom's side", both: "Both sides" };
+
+/** The A–Z list split into the bride's, the groom's and shared guests. */
+export function guestsBySide(report: GuestReport): { side: Side; guests: Guest[]; people: number }[] {
+  return (["bride", "groom", "both"] as const)
+    .map((side) => report.alpha.map((a) => a.guest).filter((g) => g.side === side))
+    .filter((guests) => guests.length)
+    .map((guests) => ({ side: guests[0].side, guests, people: guests.reduce((n, g) => n + partySize(g), 0) }));
+}
+
+/** Plain text for WhatsApp: numbered names under each side, with nothing about tables. */
 export function guestListText(report: GuestReport, wedding: { brideName: string; groomName: string; weddingDate: string; venue: string }): string {
   return [
     `💍 ${wedding.brideName} & ${wedding.groomName} — guest list`,
     `${formatLongDate(wedding.weddingDate)}${wedding.venue ? ` · ${wedding.venue}` : ""}`,
     `${report.invitations} invitations · ${report.people} people`,
-    "",
-    ...report.alpha.map(({ guest }, i) => `${i + 1}. ${guest.name}${partySize(guest) > 1 ? ` (${partySize(guest)})` : ""}`),
+    ...guestsBySide(report).flatMap((s) => [
+      "",
+      `${SIDE_HEADING[s.side].toUpperCase()} (${s.people})`,
+      ...s.guests.map((g, i) => `${i + 1}. ${g.name}${partySize(g) > 1 ? ` (${partySize(g)})` : ""}`),
+    ]),
   ].join("\n").trim();
 }
 

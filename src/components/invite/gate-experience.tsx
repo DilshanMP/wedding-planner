@@ -64,7 +64,13 @@ function Petal({ color, edge }: { color: string; edge: string }) {
   );
 }
 
-export function GateExperience(props: ExperienceProps) {
+/** Pixels per second when the page glides down by itself, and how long it rests on the envelope. */
+const GLIDE = 62;
+const ENVELOPE_REST = 3200;
+
+export function GateExperience(given: ExperienceProps) {
+  // Links published before the option existed also show one time only.
+  const props = given.content.onwards === undefined ? { ...given, content: { ...given.content, onwards: true } } : given;
   const { design, guestName, addressee, framed, startOpen, silent, onOpen } = props;
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(startOpen ? 5 : 0);
@@ -100,14 +106,56 @@ export function GateExperience(props: ExperienceProps) {
   const tint = mix(c.floralA, "#ffffff", 0.15);
   const petal = [mix(c.floralA, "#f0c4b4", 0.35), mix(c.floralA, c.seal, 0.35), mix(c.floralA, "#fff4ea", 0.45), mix(c.floralB, "#fff4ea", 0.3)];
 
-  const clear = () => {
+  /**
+   * After the rings appear the page glides down on its own as far as the reply
+   * form, resting on the envelope. Any touch, wheel, key or other scroll stops it.
+   */
+  const glide = useRef(0);
+  const stopGlide = useCallback(() => {
+    cancelAnimationFrame(glide.current);
+    glide.current = 0;
+  }, []);
+  const startGlide = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const mid = (sel: string) => {
+      const el = box.querySelector(sel);
+      return el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop : null;
+    };
+    let pos = box.scrollTop;
+    let last = 0;
+    let began = 0;
+    let rest = 0;
+    let rested = false;
+    const step = (now: number) => {
+      if (Math.abs(box.scrollTop - pos) > 4) return stopGlide(); // the guest took over
+      const dt = last ? Math.min(50, now - last) : 0;
+      last = now;
+      began ||= now;
+      const envelope = mid(".mx-env");
+      const end = mid("#rsvp");
+      if (!rested && envelope !== null && pos >= envelope - box.clientHeight * 0.4) {
+        rested = true;
+        rest = now + ENVELOPE_REST;
+      }
+      if (now >= rest) pos += (GLIDE * Math.min(1, (now - began) / 1600) * dt) / 1000;
+      const stop = Math.min(box.scrollHeight - box.clientHeight, (end ?? Infinity) - 24);
+      if (pos >= stop) return stopGlide();
+      box.scrollTop = pos;
+      glide.current = requestAnimationFrame(step);
+    };
+    glide.current = requestAnimationFrame(step);
+  };
+
+  const clear = useCallback(() => {
+    stopGlide();
     timers.current.forEach(clearTimeout);
     timers.current = [];
-  };
+  }, [stopGlide]);
   useEffect(() => () => {
     clear();
     sound.current?.dispose();
-  }, []);
+  }, [clear]);
   useEffect(() => {
     const onVis = () => sound.current?.setHidden(document.hidden);
     document.addEventListener("visibilitychange", onVis);
@@ -143,6 +191,7 @@ export function GateExperience(props: ExperienceProps) {
       if (!silent) sound.current?.sparkle();
     });
     at(rings + T.rings, () => setPhase(5));
+    at(rings + T.rings + 1.4, startGlide);
   };
 
   const skip = () => {
@@ -155,7 +204,7 @@ export function GateExperience(props: ExperienceProps) {
     clear();
     setPhase(startOpen ? 5 : 0);
     scroller.current?.scrollTo({ top: 0 });
-  }, [startOpen]);
+  }, [startOpen, clear]);
 
   const toggleMute = () => {
     const next = !muted;
@@ -210,7 +259,7 @@ export function GateExperience(props: ExperienceProps) {
       </div>
       <svg width="0" height="0" className="mx-defs" aria-hidden="true"><GateDefs ids={ids} t={t} /></svg>
 
-      <div ref={scroller} className="mx-scroll" onScroll={onScroll} style={{ overflowY: opened ? "auto" : "hidden" }}>
+      <div ref={scroller} className="mx-scroll" onScroll={onScroll} onPointerDown={stopGlide} onTouchStart={stopGlide} onWheel={stopGlide} onKeyDown={stopGlide} style={{ overflowY: opened ? "auto" : "hidden" }}>
         <section className="mx-hero" aria-label={`${content.brideName} & ${content.groomName}`}>
           <motion.div className="mx-camera" initial={false} animate={camera} transition={{ duration: instant ? 0 : phase === 3 ? T.card * 0.6 : 1.4, ease: EASE }}>
             <div className="mx-stage">
@@ -236,11 +285,11 @@ export function GateExperience(props: ExperienceProps) {
                   <text key="t" x={CX} y={856 - up * 2.1} textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 22 : 18} fontWeight="700" letterSpacing={lang === "si" ? 0.5 : 3.6} fill={ink}>{shortDate(content.date, lang)}</text>,
                   when && (
                     <g key="w">
-                      <text x={CX} y="851" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 16 : 12} fontWeight="700" letterSpacing={lang === "si" ? 0.3 : 2} fill={ink}>{lang === "si" ? when.title : when.title.toUpperCase()}</text>
-                      <text x={CX} y="874" textAnchor="middle" fontFamily={head} fontSize="18" fontWeight="600" fill={ink}>{when.time}</text>
+                      <text x={CX} y="845" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 16 : 12} fontWeight="700" letterSpacing={lang === "si" ? 0.3 : 2} fill={ink}>{lang === "si" ? when.title : when.title.toUpperCase()}</text>
+                      <text x={CX} y="867" textAnchor="middle" fontFamily={head} fontSize="18" fontWeight="600" fill={ink}>{when.time}</text>
                     </g>
                   ),
-                  <text key="v" x={CX} y={when ? 902 : 892} textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 19 : 17} fontStyle={lang === "si" ? undefined : "italic"} fontWeight="600" fill={ink} opacity="0.9">{content.venueName}</text>,
+                  <text key="v" x={CX} y={when ? 899 : 892} textAnchor="middle" fontFamily={head} fontSize={Math.max(12, Math.min(23, 440 / Math.max(1, content.venueName.length)))} fontWeight="700" fill={ink}>{content.venueName}</text>,
                 ].map((el, i) => (
                   <motion.g key={i} initial={false} animate={show(3) ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                     transition={{ duration: instant ? 0 : 0.9, delay: instant ? 0 : 0.35 + i * 0.2 * pace, ease: EASE }}>
@@ -256,7 +305,9 @@ export function GateExperience(props: ExperienceProps) {
                   <motion.g initial={false} animate={show(4) ? { y: 0, opacity: 1, rotate: 0, scale: 1 } : { y: 900, opacity: 0, rotate: -18, scale: 0.6 }}
                     transition={{ duration: instant ? 0 : T.rings, ease: EASE }} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
                     <g className={opened ? "mx-ring-float" : undefined}>
-                      <image href={`${ART}/rings.webp`} x="-74" y="-87" width="148" height="174" />
+                      <g className={show(4) && !instant ? "mx-ring-spin" : undefined}>
+                        <image href={`${ART}/rings.webp`} x="-74" y="-87" width="148" height="174" />
+                      </g>
                     </g>
                   </motion.g>
                   {show(4) && [[-92, -60, 12, 0], [96, -72, 10, 0.6], [-70, 70, 9, 1.1], [80, 62, 11, 0.3], [0, -118, 14, 0.9], [120, 6, 8, 1.4], [-124, 4, 8, 1.8]].map(([x, y, s, d], i) => (
