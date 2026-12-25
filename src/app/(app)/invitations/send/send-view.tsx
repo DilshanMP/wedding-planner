@@ -226,8 +226,8 @@ function Invitations({ data }: { data: WeddingData }) {
                           </button>
                         )}
                         {linkFor(g) && (
-                          <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5" aria-label={`Send ${g.name}'s invitation as a picture`} title="Send as picture" onClick={() => void picture(g)}>
-                            <ImageIcon className="wos-icon" aria-hidden="true" />
+                          <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" aria-label={`Send ${g.name}'s invitation as a picture`} title="Send as picture" onClick={() => void picture(g)}>
+                            <ImageIcon className="wos-icon" aria-hidden="true" />Picture
                           </button>
                         )}
                         {wa && (

@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { linkMetadata } from "@/lib/link-preview";
 import { GuestInvitation } from "./guest-view";
 
-export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
-  return linkMetadata(searchParams);
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  return linkMetadata(`/i/${encodeURIComponent((await params).slug)}`, searchParams);
 }
 
 export default function PublishedInvitationPage() {

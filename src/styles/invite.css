@@ -32,6 +32,11 @@
 .inv-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .inv-row { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-top: 1px solid var(--line); border-radius: 10px; }
 .inv-row.is-on { background: var(--wine-50); }
+@media (max-width: 640px) {
+  .inv-row { flex-wrap: wrap; }
+  .inv-row > :first-child { flex-basis: 100%; }
+  .inv-row > :last-child { flex-wrap: wrap; margin-left: auto; }
+}
 .inv-full { position: fixed; inset: 0; z-index: 80; }
 .inv-full-close { position: fixed; top: 14px; left: 14px; z-index: 90; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgb(255 255 255 / .85); cursor: pointer; box-shadow: 0 4px 12px rgb(0 0 0 / .15); }
 .inv-full-close svg { width: 20px; height: 20px; }

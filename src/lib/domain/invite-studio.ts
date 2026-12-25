@@ -687,8 +687,8 @@ export function linkPicture(to: AddressKind | "none" | null): string {
 export function shareMessage(link: string, to: AddressKind | "none" | null = null, lang: GuestLanguage = "en"): string {
   const who = to && to !== "none" ? ADDRESS_TEXT[to][lang] : null;
   return lang === "si"
-    ? `💌 ${who ? `${who} ` : ""}ආරාධනාවයි\n\nවිවෘත කරන්න පින්තූරය ස්පර්ශ කරන්න 🎶\n${link}`
-    : `💌 An invitation${who ? ` for ${who}` : ""}\n\nTap the picture to open it 🎶\n${link}`;
+    ? `💌 ${who ? `${who} ` : ""}ආරාධනාවයි\n\nවිවෘත කරන්න මෙතන ස්පර්ශ කරන්න 👇\n${link}`
+    : `💌 An invitation${who ? ` for ${who}` : ""}\n\nTap here to open it 👇\n${link}`;
 }
 
 /** Validate a guest's reply before it's sent (the server checks again). */

@@ -79,6 +79,7 @@ for (const to of ["you", "both", "family", "none"]) {
   const html = await (await fetch(to === "none" ? link : `${link}?to=${to}`, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
   const top = html.split("</head>")[0];
   const og = /property="og:image" content="([^"]+)"/.exec(top)?.[1];
+  ok(/property="og:url" content="([^"]+)"/.exec(top)?.[1] === (to === "none" ? link : `${link}?to=${to}`), `the page names its own address for “${to}”`);
   ok(og?.endsWith(`link-${to}.jpg`) && (await fetch(og)).headers.get("content-type") === "image/jpeg" && !/Nethmi|Kasun|wedding/i.test(/property="og:title" content="[^"]+"[\s\S]*?og:description" content="[^"]+"/.exec(top)[0]), `chat picture for “${to}”`);
 }
 
