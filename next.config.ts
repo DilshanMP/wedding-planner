@@ -3,7 +3,11 @@ import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-b
 
 const nextConfig: NextConfig = {
   // Vercel names the public address at build time; set NEXT_PUBLIC_SITE_URL to use another one.
-  env: { NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "") },
+  env: {
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : ""),
+    // Addresses ending in the team's name ask for a Vercel login: <project>-<9 characters>-<team>.vercel.app
+    NEXT_PUBLIC_VERCEL_TEAM: /-[a-z0-9]{9}-(.+)\.vercel\.app$/.exec(process.env.VERCEL_URL ?? "")?.[1] ?? "",
+  },
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
