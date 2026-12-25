@@ -40,7 +40,7 @@ function Couple({ names, picture, w }: { names: [string, string]; picture?: stri
     <section className="mx-section mx-couple">
       <motion.div className="mx-couple-art" initial={reduce ? false : { opacity: 0, scale: 0.94, y: 40 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={picture || `${ART}/couple-stone.webp`} alt={names.join(" & ")} loading="lazy" />
+        <img src={picture || `${ART}/couple-portrait.webp`} alt={names.join(" & ")} loading="lazy" />
         <span className="mx-couple-shine" aria-hidden="true" />
       </motion.div>
       <p className="mx-caps mx-soft">{w.ourCouple}</p>
