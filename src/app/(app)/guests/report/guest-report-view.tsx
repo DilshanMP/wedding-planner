@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ClipboardCopy, FileSpreadsheet, Printer, Share2 } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
-import { guestReport, guestReportText } from "@/lib/domain/guest-report";
+import { guestListText, guestReport, guestReportText } from "@/lib/domain/guest-report";
 import { SIDE_LABEL, partySize } from "@/lib/domain/guests";
 import { formatLongDate } from "@/lib/domain/dates";
 import { RSVP_LABEL } from "@/lib/domain/catalog";
@@ -23,15 +23,22 @@ export function GuestReportView() {
 
 function Report({ data }: { data: WeddingData }) {
   const toast = useToast();
-  const [view, setView] = useState<"tables" | "alpha">("tables");
+  const [view, setView] = useState<"names" | "tables" | "alpha">("names");
   const [attendingOnly, setAttendingOnly] = useState(false);
   const { wedding } = data;
   const r = guestReport(data, { attendingOnly });
-  const text = guestReportText(r, wedding);
+  // Copy, WhatsApp, Excel and print all follow the chosen layout.
+  const text = view === "names" ? guestListText(r, wedding) : guestReportText(r, wedding);
   const fileBase = `guest-list-${wedding.brideName}-${wedding.groomName}`.toLowerCase().replace(/\s+/g, "-");
 
   const excel = () =>
-    downloadXlsx(`${fileBase}.xlsx`, [
+    downloadXlsx(`${fileBase}.xlsx`, view === "names" ? [
+      {
+        name: "Guest list",
+        rows: [["No.", "Guest", "People", "Side", "Category", "RSVP"], ...r.alpha.map(({ guest: g }, i) => [i + 1, g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp]])],
+        widths: [6, 32, 8, 10, 18, 14],
+      },
+    ] : [
       {
         name: "By table",
         rows: [["Table", "Guest", "People", "Side", "Category", "RSVP", "Phone"], ...r.tables.flatMap((t) => t.guests.map((g) => [t.label, g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp], g.phone])), ...r.unseated.map((g) => ["Not seated", g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp], g.phone])],
@@ -63,6 +70,7 @@ function Report({ data }: { data: WeddingData }) {
 
       <div className="no-print flex flex-wrap items-center justify-between gap-3">
         <div className="wos-tabs" role="tablist" aria-label="Layout">
+          <button type="button" role="tab" className="wos-tab" aria-selected={view === "names"} onClick={() => setView("names")}>Names only</button>
           <button type="button" role="tab" className="wos-tab" aria-selected={view === "tables"} onClick={() => setView("tables")}>By table</button>
           <button type="button" role="tab" className="wos-tab" aria-selected={view === "alpha"} onClick={() => setView("alpha")}>A–Z · find your table</button>
         </div>
@@ -79,11 +87,22 @@ function Report({ data }: { data: WeddingData }) {
             <div><b>{r.people}</b><span>people</span></div>
             <div><b>{r.attending}</b><span>attending</span></div>
             <div><b>{r.pending}</b><span>waiting</span></div>
-            <div><b>{r.tables.length}</b><span>tables</span></div>
+            {view !== "names" && <div><b>{r.tables.length}</b><span>tables</span></div>}
           </div>
         </header>
 
-        {view === "tables" ? (
+        {view === "names" ? (
+          <ol className="greport-alpha greport-names-list">
+            {r.alpha.map(({ guest }, i) => (
+              <li key={guest.id}>
+                <span className="greport-no">{i + 1}</span>
+                <i className={`greport-dot greport-dot--${guest.side}`} title={`${SIDE_LABEL[guest.side]} side`} aria-label={`${SIDE_LABEL[guest.side]} side`} />
+                <span className="min-w-0 flex-1 break-words">{guest.name}</span>
+                {partySize(guest) > 1 && <small>×{partySize(guest)}</small>}
+              </li>
+            ))}
+          </ol>
+        ) : view === "tables" ? (
           <div className="greport-tables">
             {r.tables.map((t, i) => (
               <section key={t.label} className="greport-table" style={{ animationDelay: `${Math.min(i, 12) * 40}ms` }}>

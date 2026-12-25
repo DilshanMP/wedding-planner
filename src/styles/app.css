@@ -358,6 +358,8 @@ textarea.wos-input { height: auto; min-height: 96px; padding: var(--space-3) var
 .greport-alpha li.has-letter::before { content: attr(data-letter); flex: none; width: 26px; font: 500 22px/1 var(--wos-display); color: var(--champagne-700); }
 .greport-alpha li:not(.has-letter) { padding-left: 38px; }
 .greport-alpha small { color: var(--ink-muted); }
+.greport-alpha.greport-names-list li { padding-left: 2px; }
+.greport-no { flex: none; width: 28px; text-align: right; font: 500 13px/1 var(--wos-sans); font-variant-numeric: tabular-nums; color: var(--ink-muted); }
 .greport-pill { flex: none; padding: 2px 12px; border-radius: 999px; background: var(--wine-50); color: var(--wine-600); font: 700 13px/20px var(--wos-sans); }
 .greport-pill.is-empty { background: var(--surface-sunken); color: var(--ink-muted); }
 .greport-foot { position: relative; display: flex; justify-content: center; gap: 18px; margin-top: 24px; font-size: 12px; color: var(--ink-muted); }
