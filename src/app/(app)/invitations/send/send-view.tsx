@@ -6,6 +6,7 @@ import { Copy, Eye, ImageIcon, Link2, Maximize2, MessageCircle, Play, Send, Spar
 import { usePage } from "@/lib/hooks/use-page";
 import { useInvites } from "@/lib/hooks/use-invites";
 import { ADDRESS_KINDS, addressKind } from "@/lib/domain/invite-studio";
+import { publicOrigin } from "@/lib/public-origin";
 import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useAuth, useStore } from "@/lib/store/provider";
 import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
@@ -42,7 +43,7 @@ function Invitations({ data }: { data: WeddingData }) {
   const main = plan.projects.find((p) => p.id === plan.mainId) ?? null;
   const { wedding, guests } = data;
   const online = auth.mode === "cloud" && wedding.rsvpEnabled;
-  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  const origin = typeof window !== "undefined" ? publicOrigin(window.location.origin) : "";
   const previewGuest = guests.find((g) => g.id === previewId) ?? null;
 
   const sorted = [...guests].sort((a, b) => a.name.localeCompare(b.name));

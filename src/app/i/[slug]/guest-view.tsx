@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { cloudEnabled, getSupabase } from "@/lib/supabase/client";
 import { CloudPublished, LocalPublished, type PublishedStore } from "@/lib/data/published";
 import { ADDRESS_KINDS, SLUG_RE, normalizeProject, type AddressKind, type PublishedSnapshot } from "@/lib/domain/invite-studio";
+import { publicOrigin } from "@/lib/public-origin";
 import { InvitationExperience } from "@/components/invite/invitation-experience";
 import { LotusMark } from "@/components/ui/primitives";
 
@@ -74,7 +75,7 @@ export function GuestInvitation() {
         content={p.content}
         design={p.design}
         addressee={addressee}
-        shareUrl={typeof window !== "undefined" ? window.location.href : undefined}
+        shareUrl={typeof window !== "undefined" ? publicOrigin(window.location.origin) + window.location.pathname + window.location.search : undefined}
         rsvp={{
           submit: async (reply) => {
             try {

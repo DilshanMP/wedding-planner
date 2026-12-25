@@ -3,6 +3,7 @@
 import { Link2, MessageCircle } from "lucide-react";
 import { useAuth, useStore } from "@/lib/store/provider";
 import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
+import { publicOrigin } from "@/lib/public-origin";
 import type { Guest, Wedding } from "@/lib/domain/types";
 import { Toggle } from "@/components/ui/fields";
 import { useToast } from "@/components/shell/toast";
@@ -13,7 +14,7 @@ export function GuestInviteActions({ guest, wedding }: { guest: Guest; wedding: 
   const auth = useAuth();
   const toast = useToast();
   const online = auth.mode === "cloud" && wedding.rsvpEnabled;
-  const link = online && typeof window !== "undefined" ? inviteUrl(window.location.origin, guest) : null;
+  const link = online && typeof window !== "undefined" ? inviteUrl(publicOrigin(window.location.origin), guest) : null;
   const wa = whatsAppLink(guest, invitationMessage(wedding, guest, link));
 
   return (

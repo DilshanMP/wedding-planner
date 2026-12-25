@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Copy, Download, ExternalLink, ImageIcon, MessageCircle } from "lucide-react";
 import { ADDRESS_KINDS, ADDRESS_TEXT, inviteLink, linkPicture, shareMessage, type InviteDesign } from "@/lib/domain/invite-studio";
+import { publicOrigin } from "@/lib/public-origin";
 import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useToast } from "@/components/shell/toast";
 
@@ -14,7 +15,7 @@ export function SharePanel({ slug, design }: { slug: string; design: InviteDesig
   const [to, setTo] = useState(design.publicAddress);
   const [qr, setQr] = useState<{ link: string; url: string } | null>(null);
   // Only rendered in the browser (studio pages wait for the wedding to load).
-  const link = inviteLink(typeof window === "undefined" ? "" : window.location.origin, slug, to);
+  const link = inviteLink(typeof window === "undefined" ? "" : publicOrigin(window.location.origin), slug, to);
 
   useEffect(() => {
     let alive = true;
