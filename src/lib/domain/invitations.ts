@@ -1,4 +1,4 @@
-import { addressFor, addressKind } from "./invite-studio";
+import { addressFor, addressKind, shareMessage } from "./invite-studio";
 import { formatLongDate } from "./dates";
 import type { Guest, Wedding } from "./types";
 
@@ -25,14 +25,15 @@ export function inviteUrl(origin: string, guest: Guest): string {
   return `${origin}/invite/${guest.rsvpToken}?to=${addressKind(guest)}`;
 }
 
+/** With a link the message keeps the surprise for the invitation itself; without one it carries the details. */
 export function invitationMessage(wedding: Wedding, guest: Guest, link: string | null): string {
+  if (link) return `Ayubowan ${guest.name} 🙏\n\n${shareMessage(link, addressKind(guest))}`;
   const place = [wedding.venue, wedding.location].filter(Boolean).join(", ");
   const lines = [
     `Ayubowan ${guest.name} 🙏`,
     "",
     `${wedding.brideName} & ${wedding.groomName} warmly invite ${addressFor(guest).toLowerCase().replace("&", "and")} to celebrate our wedding on ${formatLongDate(wedding.weddingDate)}${place ? ` at ${place}` : ""}.`,
   ];
-  if (link) lines.push("", `💌 Tap the picture to open your invitation (turn the sound on!) and let us know if you can join us:`, link);
   return lines.join("\n");
 }
 

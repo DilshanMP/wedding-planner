@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, matchColors, newProject,
+  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, inviteLink, shareMessage, matchColors, newProject,
   normalizeInvites, paletteFromTheme, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
 } from "../invite-studio";
 import { calendarFile, startInstant } from "../invite-links";
@@ -102,6 +102,15 @@ describe("publishing", () => {
   it("makes safe, readable slugs", () => {
     expect(makeSlug("Sachini", "Dilshan", () => 0.5)).toMatch(/^sachini-and-dilshan-[a-z0-9]{4}$/);
     expect(SLUG_RE.test(makeSlug("සචිනි", "", () => 0.1))).toBe(true);
+  });
+
+  it("shares a link that says who it's for but not what it is", () => {
+    const link = inviteLink("https://x.app", "a-and-b-x1y2", "family");
+    expect(link).toBe("https://x.app/i/a-and-b-x1y2?to=family");
+    expect(inviteLink("https://x.app", "a-and-b-x1y2")).toBe("https://x.app/i/a-and-b-x1y2");
+    expect(shareMessage(link, "family")).toContain("An invitation for You & Your Family");
+    expect(shareMessage(link, "both", "si")).toContain("ඔබ දෙදෙනාට ආරාධනාවයි");
+    expect(shareMessage(link, "none")).not.toContain(" for ");
   });
 
   it("validates replies", () => {

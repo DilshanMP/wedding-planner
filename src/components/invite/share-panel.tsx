@@ -3,49 +3,30 @@
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { Copy, Download, ExternalLink, MessageCircle } from "lucide-react";
-import { inviteLink, shareMessage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
-import { coupleNames, localise } from "@/lib/domain/invite-i18n";
+import { ADDRESS_KINDS, ADDRESS_TEXT, inviteLink, linkPicture, shareMessage, type InviteDesign } from "@/lib/domain/invite-studio";
 import { useToast } from "@/components/shell/toast";
-import { gateLinkPicture } from "./card-picture";
 
 /** Link, QR code, WhatsApp and copy for one published invitation. */
-export function SharePanel({ slug, content, design }: { slug: string; content: InviteContent; design: InviteDesign }) {
+export function SharePanel({ slug, design }: { slug: string; design: InviteDesign }) {
   const toast = useToast();
-  const [qr, setQr] = useState<{ slug: string; url: string } | null>(null);
+  // Who this link is for: it changes the greeting, the picture in the chat and the words sent.
+  const [to, setTo] = useState(design.publicAddress);
+  const [qr, setQr] = useState<{ link: string; url: string } | null>(null);
   // Only rendered in the browser (studio pages wait for the wedding to load).
-  const link = inviteLink(typeof window === "undefined" ? "" : window.location.origin, slug);
+  const link = inviteLink(typeof window === "undefined" ? "" : window.location.origin, slug, to);
 
   useEffect(() => {
     let alive = true;
     QRCode.toDataURL(link, { margin: 1, width: 640, errorCorrectionLevel: "M", color: { dark: "#3B2A26", light: "#FFFFFF" } }).then(
-      (url) => alive && setQr({ slug, url }),
+      (url) => alive && setQr({ link, url }),
       () => {},
     );
     return () => {
       alive = false;
     };
-  }, [link, slug]);
+  }, [link]);
 
-  const lang = design.language ?? "en";
-  const [picture, setPicture] = useState<string | null>(null);
-  useEffect(() => {
-    if (design.opening !== "gate") return;
-    let alive = true;
-    let url: string | null = null;
-    gateLinkPicture(content, design, lang).then(
-      (blob) => {
-        if (!alive) return;
-        url = URL.createObjectURL(blob);
-        setPicture(url);
-      },
-      () => {},
-    );
-    return () => {
-      alive = false;
-      if (url) URL.revokeObjectURL(url);
-    };
-  }, [content, design, lang]);
-  const code = qr?.slug === slug ? qr.url : null;
+  const code = qr?.link === link ? qr.url : null;
 
   const copy = async () => {
     try {
@@ -58,19 +39,26 @@ export function SharePanel({ slug, content, design }: { slug: string; content: I
 
   return (
     <div className="flex flex-col gap-3">
-      {design.opening === "gate" && picture && (
-        <figure className="m-0 flex flex-col gap-1.5">
-          {/* eslint-disable-next-line @next/next/no-img-element -- drawn in the browser */}
-          <img src={picture} alt="The closed garden doors tied with a ribbon, with your names and “tap to open”" className="aspect-[1200/630] w-full max-w-[420px] rounded-[var(--radius-md)] border border-line" />
-          <figcaption className="text-[13px] text-ink-muted">WhatsApp shows this picture with your link. When a guest taps it, these doors open into the invitation. After changing names or the date, publish again to update it.</figcaption>
-        </figure>
-      )}
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[13px] text-ink-muted">Who are you sending it to?</span>
+        <div role="radiogroup" aria-label="This link is for" className="flex flex-wrap gap-2">
+          {ADDRESS_KINDS.map((k) => (
+            <button key={k} type="button" role="radio" aria-checked={to === k} className="wos-chip" onClick={() => setTo(k)}>{ADDRESS_TEXT[k].en}</button>
+          ))}
+          <button type="button" role="radio" aria-checked={to === "none"} className="wos-chip" onClick={() => setTo("none")}>Everyone</button>
+        </div>
+      </div>
+      <figure className="m-0 flex flex-col gap-1.5">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the same static picture chats fetch */}
+        <img src={linkPicture(to)} alt={`Closed garden doors with “ආරාධනාවයි”${to === "none" ? "" : ` for ${ADDRESS_TEXT[to].en}`}`} width={1200} height={630} className="h-auto w-full max-w-[420px] rounded-[var(--radius-md)] border border-line" />
+        <figcaption className="text-[13px] text-ink-muted">WhatsApp shows this picture with your link. Your names and the date stay hidden until the guest taps it and the doors open.</figcaption>
+      </figure>
       <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-line bg-surface-sunken px-3 py-2">
         <input readOnly value={link} aria-label="Invitation link" className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none" onFocus={(e) => e.currentTarget.select()} />
         <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={copy}><Copy className="wos-icon" aria-hidden="true" />Copy</button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <a className="wos-btn wos-btn--primary wos-btn--sm" href={`https://wa.me/?text=${encodeURIComponent(shareMessage(coupleNames(localise(content, "", lang).content, lang), link, lang))}`} target="_blank" rel="noreferrer"><MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp</a>
+        <a className="wos-btn wos-btn--primary wos-btn--sm" href={`https://wa.me/?text=${encodeURIComponent(shareMessage(link, to, design.language))}`} target="_blank" rel="noreferrer"><MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp</a>
         <a className="wos-btn wos-btn--secondary wos-btn--sm" href={link} target="_blank" rel="noreferrer"><ExternalLink className="wos-icon" aria-hidden="true" />Open</a>
         {code && <a className="wos-btn wos-btn--secondary wos-btn--sm" href={code} download={`invitation-qr-${slug}.png`}><Download className="wos-icon" aria-hidden="true" />QR code</a>}
       </div>

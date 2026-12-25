@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { linkMetadata } from "@/lib/data/link-preview";
+import { linkMetadata } from "@/lib/link-preview";
 import { InviteView } from "./invite-view";
 
-export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
-  return linkMetadata("invite", (await params).token);
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  return linkMetadata(searchParams);
 }
 
 export default function InvitePage() {

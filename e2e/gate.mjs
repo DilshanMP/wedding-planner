@@ -65,12 +65,17 @@ await page.getByRole("button", { name: "Publish", exact: true }).click();
 const link = await page.getByLabel("Invitation link").inputValue();
 ok(/\/i\//.test(link), `published ${link}`);
 
-// What chats show for the link: the closed doors with the couple's names, saved with the published invitation.
-ok(await page.getByRole("img", { name: /closed garden doors/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200 && img.naturalHeight === 630; }), "the share panel shows the picture guests get in the chat");
-ok(await page.evaluate((slug) => JSON.parse(localStorage.getItem(`wedding-os:published:${slug}`)).data.linkPicture?.startsWith("data:image/jpeg;base64,"), link.split("/i/")[1].split("?")[0]), "the picture is published with the invitation");
-const chat = await (await fetch(link, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
-const og = /<head>[\s\S]*?property="og:image" content="([^"]+)"[\s\S]*?<\/head>/.exec(chat)?.[1];
-ok(og && (await fetch(og)).headers.get("content-type") === "image/jpeg", `chats find a picture for the link (${og})`);
+// What chats show for the link: the closed doors and who it's for, never the names or the date.
+await page.getByRole("radiogroup", { name: "This link is for" }).getByRole("radio", { name: "You Both" }).click();
+const linkBoth = await page.getByLabel("Invitation link").inputValue();
+ok(linkBoth === `${link}?to=both`, "choosing “You Both” makes the link for two");
+ok(await page.getByRole("img", { name: /for You Both/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200; }), "and shows the picture the chat will show");
+for (const to of ["you", "both", "family", "none"]) {
+  const html = await (await fetch(to === "none" ? link : `${link}?to=${to}`, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
+  const top = html.split("</head>")[0];
+  const og = /property="og:image" content="([^"]+)"/.exec(top)?.[1];
+  ok(og?.endsWith(`link-${to}.jpg`) && (await fetch(og)).headers.get("content-type") === "image/jpeg" && !/Nethmi|Kasun|wedding/i.test(/property="og:title" content="[^"]+"[\s\S]*?og:description" content="[^"]+"/.exec(top)[0]), `chat picture for “${to}”`);
+}
 
 // The card can be sent as a picture, without a link (saved here; phones open the share sheet).
 await page.evaluate(() => { navigator.canShare = undefined; });
