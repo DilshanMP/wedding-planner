@@ -673,14 +673,32 @@ export function hasUnpublishedChanges(project: InviteProject): boolean {
   return Boolean(project.publishedAt && project.updatedAt > project.publishedAt);
 }
 
-/** The shared link; `to` picks the greeting on the doors and on the picture chats show. */
-export function inviteLink(origin: string, slug: string, to: AddressKind | "none" = "none"): string {
-  return `${origin}/i/${slug}${to === "none" ? "" : `?to=${to}`}`;
+/** `?to=both&lang=si`: who a link greets and the language it (and its picture in the chat) opens in. */
+export function linkQuery(to: AddressKind | "none" | null, lang?: GuestLanguage | null): string {
+  const parts = [to && to !== "none" ? `to=${to}` : "", lang ? `lang=${lang}` : ""].filter(Boolean);
+  return parts.length ? `?${parts.join("&")}` : "";
 }
 
-/** The picture chats show for a link: the closed doors, "an invitation" and who it is for. */
-export function linkPicture(to: AddressKind | "none" | null): string {
-  return `/everafter/gate/link-${to ?? "none"}.jpg`;
+/** The shared link; `to` and `lang` pick the greeting and the language, on the doors and on the picture chats show. */
+export function inviteLink(origin: string, slug: string, to: AddressKind | "none" = "none", lang?: GuestLanguage): string {
+  return `${origin}/i/${slug}${linkQuery(to, lang)}`;
+}
+
+/** The language a link asks for; links sent before there was a choice don't say. */
+export function linkLanguage(value: unknown): GuestLanguage | null {
+  return value === "si" || value === "en" ? value : null;
+}
+
+/** The same link, opening in another language. */
+export function withLanguage(link: string, lang: GuestLanguage): string {
+  const url = new URL(link);
+  url.searchParams.set("lang", lang);
+  return url.toString();
+}
+
+/** The picture chats show for a link: a gilded card with "an invitation" and who it is for, in one language. */
+export function linkPicture(to: AddressKind | "none" | null, lang: GuestLanguage = "si"): string {
+  return `/everafter/gate/card-${lang}-${to ?? "none"}.jpg`;
 }
 
 /** The words sent with a link. They don't say whose invitation it is or for what: that is for the doors to reveal. */

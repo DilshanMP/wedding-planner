@@ -68,20 +68,28 @@ ok(/\/i\//.test(link), `published ${link}`);
 // What chats show for the link: the closed doors and who it's for, never the names or the date.
 await page.getByRole("radiogroup", { name: "This link is for" }).getByRole("radio", { name: "You Both" }).click();
 const linkBoth = await page.getByLabel("Invitation link").inputValue();
-ok(linkBoth === `${link}?to=both`, "choosing “You Both” makes the link for two");
-ok(await page.getByRole("img", { name: /for You Both/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200; }), "and shows the picture the chat will show");
+ok(linkBoth.endsWith("?to=both&lang=en"), "choosing “You Both” makes the link for two");
+const base = link.split("?")[0];
+const chatPicture = () => page.getByRole("img", { name: /for You Both/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200 && img.getAttribute("src"); });
+ok((await chatPicture()).endsWith("card-en-both.jpg"), "and shows the English picture the chat will show");
+await page.getByRole("radiogroup", { name: "Language of the picture and message" }).getByRole("radio", { name: "සිංහල" }).click();
+ok((await page.getByLabel("Invitation link").inputValue()) === `${base}?to=both&lang=si` && (await chatPicture()).endsWith("card-si-both.jpg"), "choosing සිංහල changes the link and the picture");
+const words = decodeURIComponent(await page.getByRole("link", { name: "WhatsApp" }).first().getAttribute("href")).split("text=")[1].split("http")[0];
+ok(words.includes("ආරාධනාවයි") && !/[a-z]/i.test(words), "and the message is all Sinhala");
 await page.evaluate(() => { navigator.canShare = undefined; });
 const [sentPic] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Send as picture" }).click()]);
 ok(sentPic.suggestedFilename() === "invitation.jpg", "the picture itself can be sent");
 const viber = await (await fetch(link, { headers: { "user-agent": "Viber/21.0" } })).text();
 ok(viber.split("</head>")[0].includes("og:image"), "Viber finds the picture too");
-for (const to of ["you", "both", "family", "none"]) {
-  const html = await (await fetch(to === "none" ? link : `${link}?to=${to}`, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
-  const top = html.split("</head>")[0];
-  const og = /property="og:image" content="([^"]+)"/.exec(top)?.[1];
-  ok(/property="og:url" content="([^"]+)"/.exec(top)?.[1] === (to === "none" ? link : `${link}?to=${to}`), `the page names its own address for “${to}”`);
-  ok(og?.endsWith(`link-${to}.jpg`) && (await fetch(og)).headers.get("content-type") === "image/jpeg" && !/Nethmi|Kasun|wedding/i.test(/property="og:title" content="[^"]+"[\s\S]*?og:description" content="[^"]+"/.exec(top)[0]), `chat picture for “${to}”`);
+for (const lang of ["si", "en"]) for (const to of ["you", "both", "family", "none"]) {
+  const url = `${base}?${to === "none" ? "" : `to=${to}&`}lang=${lang}`;
+  const top = (await (await fetch(url, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text()).split("</head>")[0];
+  const tag = (name) => new RegExp(`property="og:${name}" content="([^"]+)"`).exec(top)?.[1].replaceAll("&amp;", "&") ?? "";
+  ok(tag("url") === url, `the page names its own address (${lang}, ${to})`);
+  const said = `${tag("title")} ${tag("description")}`;
+  ok(tag("image").endsWith(`card-${lang}-${to}.jpg`) && (await fetch(tag("image"))).headers.get("content-type") === "image/jpeg" && !/Nethmi|Kasun|wedding/i.test(said) && (lang === "si" ? !/[a-z]/i.test(said) : !/[\u0D80-\u0DFF]/.test(said)), `chat picture and words in one language (${lang}, ${to})`);
 }
+ok((await fetch(new URL("/everafter/gate/link-both.jpg", base))).headers.get("content-type") === "image/jpeg", "pictures of links already sent still load");
 
 // The card can be sent as a picture, without a link (saved here; phones open the share sheet).
 await page.evaluate(() => { navigator.canShare = undefined; });
@@ -97,6 +105,9 @@ const g = await ctx.newPage();
 await g.setViewportSize({ width: 390, height: 844 });
 watch(g);
 // A personal greeting from the link, in either language.
+await g.goto(`${base}?to=both&lang=si`);
+await g.locator(".mx-hint").waitFor();
+ok((await g.locator(".mx-to").innerText()).includes("ඔබ දෙදෙනාට"), "a Sinhala link opens in Sinhala");
 await g.goto(`${link}${link.includes("?") ? "&" : "?"}to=family`);
 await g.locator(".mx-hint").waitFor();
 ok((await g.locator(".mx-to").innerText()).toLowerCase().includes("you & your family"), "greeting reads “You & Your Family”");

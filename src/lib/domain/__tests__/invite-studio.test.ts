@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, inviteLink, shareMessage, matchColors, newProject,
+  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, inviteLink, linkPicture, withLanguage, shareMessage, matchColors, newProject,
   normalizeInvites, paletteFromTheme, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
 } from "../invite-studio";
 import { calendarFile, startInstant } from "../invite-links";
@@ -111,6 +111,15 @@ describe("publishing", () => {
     expect(shareMessage(link, "family")).toContain("An invitation for You & Your Family");
     expect(shareMessage(link, "both", "si")).toContain("ඔබ දෙදෙනාට ආරාධනාවයි");
     expect(shareMessage(link, "none")).not.toContain(" for ");
+  });
+
+  it("keeps the link, its picture and the message in one language", () => {
+    expect(inviteLink("https://x.app", "a-and-b-x1y2", "both", "si")).toBe("https://x.app/i/a-and-b-x1y2?to=both&lang=si");
+    expect(inviteLink("https://x.app", "a-and-b-x1y2", "none", "en")).toBe("https://x.app/i/a-and-b-x1y2?lang=en");
+    expect(linkPicture("both", "si")).toBe("/everafter/gate/card-si-both.jpg");
+    expect(linkPicture(null, "en")).toBe("/everafter/gate/card-en-none.jpg");
+    expect(shareMessage("L", "family", "si")).not.toMatch(/[A-KM-Za-z]/);
+    expect(withLanguage("https://x.app/i/a?to=you&lang=en", "si")).toBe("https://x.app/i/a?to=you&lang=si");
   });
 
   it("validates replies", () => {

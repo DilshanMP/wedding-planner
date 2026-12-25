@@ -4,7 +4,7 @@ import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { cloudEnabled, getSupabase } from "@/lib/supabase/client";
 import { CloudPublished, LocalPublished, type PublishedStore } from "@/lib/data/published";
-import { ADDRESS_KINDS, SLUG_RE, normalizeProject, type AddressKind, type PublishedSnapshot } from "@/lib/domain/invite-studio";
+import { ADDRESS_KINDS, SLUG_RE, linkLanguage, normalizeProject, type AddressKind, type PublishedSnapshot } from "@/lib/domain/invite-studio";
 import { publicOrigin } from "@/lib/public-origin";
 import { InvitationExperience } from "@/components/invite/invitation-experience";
 import { LotusMark } from "@/components/ui/primitives";
@@ -35,7 +35,10 @@ async function find(slug: string): Promise<{ snap: PublishedSnapshot; store: Pub
 export function GuestInvitation() {
   const { slug } = useParams<{ slug: string }>();
   // "?to=both" or "?to=family" picks the greeting for a shared link.
-  const to = useSearchParams().get("to");
+  const query = useSearchParams();
+  const to = query.get("to");
+  // The sender's choice of language; guests can still switch.
+  const lang = linkLanguage(query.get("lang"));
   const addressee = ADDRESS_KINDS.includes(to as AddressKind) ? (to as AddressKind) : undefined;
   const valid = SLUG_RE.test(slug ?? "");
   const [state, setState] = useState<State>(valid ? { status: "loading" } : { status: "missing" });
@@ -73,7 +76,7 @@ export function GuestInvitation() {
       <InvitationExperience
         autoOpen
         content={p.content}
-        design={p.design}
+        design={lang ? { ...p.design, language: lang } : p.design}
         addressee={addressee}
         shareUrl={typeof window !== "undefined" ? publicOrigin(window.location.origin) + window.location.pathname + window.location.search : undefined}
         rsvp={{

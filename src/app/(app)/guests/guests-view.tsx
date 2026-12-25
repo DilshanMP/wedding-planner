@@ -48,6 +48,9 @@ export function GuestsView() {
 
   if (!page) return <PageSkeleton />;
   const { data } = page;
+  // Invitations sent from here go out in the language of the design chosen for guests.
+  const { invites } = data.planner;
+  const inviteLang = invites.projects.find((p) => p.id === invites.mainId)?.design.language ?? "en";
   const m = guestMetrics(data.guests, data.wedding);
   const fm = guestMetrics(filtered, data.wedding);
   const editing = data.guests.find((g) => g.id === editingId);
@@ -190,7 +193,7 @@ export function GuestsView() {
                         <td>{g.meal === "unknown" ? <em>—</em> : MEAL_LABEL[g.meal]}</td>
                         <td>{g.table || <em>—</em>}</td>
                         <td className="whitespace-nowrap">
-                          <GuestInviteActions guest={g} wedding={data.wedding} />
+                          <GuestInviteActions guest={g} wedding={data.wedding} lang={inviteLang} />
                           <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => q.set({ guest: g.id })} aria-label={`Edit ${g.name}`}>Edit</button>
                         </td>
                       </tr>
@@ -212,7 +215,7 @@ export function GuestsView() {
                     <div className="flex flex-wrap gap-2">
                       <InlineSelect label={`Invitation for ${g.name}`} value={g.invitation} options={INVITATION_STATUSES.map((s) => [s, INVITATION_LABEL[s]])} tone={INVITATION_TONE[g.invitation]} onChange={(v) => patch(g, { invitation: v as InvitationStatus })} />
                       <InlineSelect label={`RSVP for ${g.name}`} value={g.rsvp} options={RSVP_STATUSES.map((s) => [s, RSVP_LABEL[s]])} tone={RSVP_TONE[g.rsvp]} onChange={(v) => patch(g, { rsvp: v as RsvpStatus })} />
-                      <span className="ml-auto"><GuestInviteActions guest={g} wedding={data.wedding} /></span>
+                      <span className="ml-auto"><GuestInviteActions guest={g} wedding={data.wedding} lang={inviteLang} /></span>
                     </div>
                   </li>
                 ))}
