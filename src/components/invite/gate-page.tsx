@@ -24,14 +24,14 @@ function Rise({ children, className, delay = 0 }: { children: ReactNode; classNa
   );
 }
 
-/** The couple in carved plaster — he in a full suit, she in a Kandyan osariya. */
+/** The couple in carved plaster — he in Ariya Sinhala dress, she in a Kandyan osariya. */
 function Couple({ content, w }: { content: InviteContent; w: InviteWords }) {
   const reduce = useReducedMotion();
   return (
     <section className="mx-section mx-couple">
       <motion.div className="mx-couple-art" initial={reduce ? false : { opacity: 0, scale: 0.94, y: 40 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: true, amount: 0.3 }} transition={{ duration: 1.3, ease: [0.22, 1, 0.36, 1] }}>
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={`${ART}/couple.webp`} alt={`${content.brideName} and ${content.groomName}`} loading="lazy" />
+        <img src={`${ART}/couple-ariya.webp`} alt={`${content.brideName} and ${content.groomName}`} loading="lazy" />
         <div className="mx-tint" aria-hidden="true" />
         <span className="mx-couple-shine" aria-hidden="true" />
       </motion.div>
