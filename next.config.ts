@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
+import { HTML_LIMITED_BOT_UA_RE } from "next/dist/shared/lib/router/utils/html-bots";
 
 const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // Next's own list plus the chat apps people here use: they read a link's picture only from <head>.
+  htmlLimitedBots: new RegExp(`${HTML_LIMITED_BOT_UA_RE.source}|Viber|Telegram|Signal|Line/|imo\\/|CFNetwork|Darwin|Snapchat|Instagram`, "i"),
   async rewrites() {
     // Invitations opened before this picture was renamed (and still open, or saved offline) ask for the old name.
     return [{ source: "/everafter/gate/couple-stone.webp", destination: "/everafter/gate/couple-portrait.webp" }];

@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Copy, Download, ExternalLink, MessageCircle } from "lucide-react";
+import { Copy, Download, ExternalLink, ImageIcon, MessageCircle } from "lucide-react";
 import { ADDRESS_KINDS, ADDRESS_TEXT, inviteLink, linkPicture, shareMessage, type InviteDesign } from "@/lib/domain/invite-studio";
+import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useToast } from "@/components/shell/toast";
 
 /** Link, QR code, WhatsApp and copy for one published invitation. */
@@ -25,6 +26,17 @@ export function SharePanel({ slug, design }: { slug: string; design: InviteDesig
       alive = false;
     };
   }, [link]);
+
+  const message = shareMessage(link, to, design.language);
+  useEffect(() => preparePicture(to), [to]);
+  const picture = async () => {
+    try {
+      const sent = await sendPicture(to, message);
+      if (sent) toast(sent.how === "saved" ? "Picture saved. Attach it in the chat and paste the message under it." : sent.copied ? "The message is copied too. Paste it as the caption." : "Copy the link above and paste it as the caption.");
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't share the picture.", "danger");
+    }
+  };
 
   const code = qr?.link === link ? qr.url : null;
 
@@ -51,14 +63,15 @@ export function SharePanel({ slug, design }: { slug: string; design: InviteDesig
       <figure className="m-0 flex flex-col gap-1.5">
         {/* eslint-disable-next-line @next/next/no-img-element -- the same static picture chats fetch */}
         <img src={linkPicture(to)} alt={`Closed garden doors with “ආරාධනාවයි”${to === "none" ? "" : ` for ${ADDRESS_TEXT[to].en}`}`} width={1200} height={630} className="h-auto w-full max-w-[420px] rounded-[var(--radius-md)] border border-line" />
-        <figcaption className="text-[13px] text-ink-muted">WhatsApp shows this picture with your link. Your names and the date stay hidden until the guest taps it and the doors open.</figcaption>
+        <figcaption className="text-[13px] text-ink-muted">WhatsApp shows this picture with your link. Your names and the date stay hidden until the guest taps it and the doors open. In WhatsApp, wait a few seconds for the picture to appear above your message before you press send. If only the link shows, use “Send as picture” and paste the copied message as its caption.</figcaption>
       </figure>
       <div className="flex items-center gap-2 rounded-[var(--radius-md)] border border-line bg-surface-sunken px-3 py-2">
         <input readOnly value={link} aria-label="Invitation link" className="min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none" onFocus={(e) => e.currentTarget.select()} />
         <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={copy}><Copy className="wos-icon" aria-hidden="true" />Copy</button>
       </div>
       <div className="flex flex-wrap gap-2">
-        <a className="wos-btn wos-btn--primary wos-btn--sm" href={`https://wa.me/?text=${encodeURIComponent(shareMessage(link, to, design.language))}`} target="_blank" rel="noreferrer"><MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp</a>
+        <a className="wos-btn wos-btn--primary wos-btn--sm" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noreferrer"><MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp</a>
+        <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={() => void picture()}><ImageIcon className="wos-icon" aria-hidden="true" />Send as picture</button>
         <a className="wos-btn wos-btn--secondary wos-btn--sm" href={link} target="_blank" rel="noreferrer"><ExternalLink className="wos-icon" aria-hidden="true" />Open</a>
         {code && <a className="wos-btn wos-btn--secondary wos-btn--sm" href={code} download={`invitation-qr-${slug}.png`}><Download className="wos-icon" aria-hidden="true" />QR code</a>}
       </div>

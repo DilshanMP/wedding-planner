@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { Copy, Eye, Link2, Maximize2, MessageCircle, Play, Send, Sparkles, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Copy, Eye, ImageIcon, Link2, Maximize2, MessageCircle, Play, Send, Sparkles, X } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
 import { useInvites } from "@/lib/hooks/use-invites";
-import { addressKind } from "@/lib/domain/invite-studio";
+import { ADDRESS_KINDS, addressKind } from "@/lib/domain/invite-studio";
+import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useAuth, useStore } from "@/lib/store/provider";
 import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
 import { INVITATION_LABEL, RSVP_LABEL } from "@/lib/domain/catalog";
@@ -64,6 +65,19 @@ function Invitations({ data }: { data: WeddingData }) {
       markSent(g);
     } catch {
       toast("Couldn't copy. Long-press the link to copy it instead.", "danger");
+    }
+  };
+  useEffect(() => {
+    if (online) ADDRESS_KINDS.forEach(preparePicture);
+  }, [online]);
+  const picture = async (g: Guest) => {
+    try {
+      const done = await sendPicture(addressKind(g), invitationMessage(wedding, g, linkFor(g)));
+      if (!done) return;
+      toast(done.copied ? `Choose ${g.name}'s chat, then paste the copied message under the picture.` : "Copy the message with the copy button and paste it under the picture.");
+      markSent(g);
+    } catch (e) {
+      toast(e instanceof Error ? e.message : "Couldn't share the picture.", "danger");
     }
   };
   const sendNext = () => {
@@ -208,6 +222,11 @@ function Invitations({ data }: { data: WeddingData }) {
                         {linkFor(g) && (
                           <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5" aria-label={`Copy invitation for ${g.name}`} title="Copy message and link" onClick={() => void copy(g)}>
                             <Copy className="wos-icon" aria-hidden="true" />
+                          </button>
+                        )}
+                        {linkFor(g) && (
+                          <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5" aria-label={`Send ${g.name}'s invitation as a picture`} title="Send as picture" onClick={() => void picture(g)}>
+                            <ImageIcon className="wos-icon" aria-hidden="true" />
                           </button>
                         )}
                         {wa && (

@@ -70,6 +70,11 @@ await page.getByRole("radiogroup", { name: "This link is for" }).getByRole("radi
 const linkBoth = await page.getByLabel("Invitation link").inputValue();
 ok(linkBoth === `${link}?to=both`, "choosing “You Both” makes the link for two");
 ok(await page.getByRole("img", { name: /for You Both/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200; }), "and shows the picture the chat will show");
+await page.evaluate(() => { navigator.canShare = undefined; });
+const [sentPic] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Send as picture" }).click()]);
+ok(sentPic.suggestedFilename() === "invitation.jpg", "the picture itself can be sent");
+const viber = await (await fetch(link, { headers: { "user-agent": "Viber/21.0" } })).text();
+ok(viber.split("</head>")[0].includes("og:image"), "Viber finds the picture too");
 for (const to of ["you", "both", "family", "none"]) {
   const html = await (await fetch(to === "none" ? link : `${link}?to=${to}`, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
   const top = html.split("</head>")[0];
