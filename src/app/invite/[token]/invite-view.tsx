@@ -62,6 +62,7 @@ export function InviteView() {
   return (
     <main>
       <InvitationExperience
+        autoOpen
         content={content}
         design={design}
         guestName={invite.guestName}

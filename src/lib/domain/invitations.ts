@@ -32,7 +32,7 @@ export function invitationMessage(wedding: Wedding, guest: Guest, link: string |
     "",
     `${wedding.brideName} & ${wedding.groomName} warmly invite ${addressFor(guest).toLowerCase().replace("&", "and")} to celebrate our wedding on ${formatLongDate(wedding.weddingDate)}${place ? ` at ${place}` : ""}.`,
   ];
-  if (link) lines.push("", `💌 Open your invitation (turn the sound on!) and let us know if you can join us:`, link);
+  if (link) lines.push("", `💌 Tap the picture to open your invitation (turn the sound on!) and let us know if you can join us:`, link);
   return lines.join("\n");
 }
 

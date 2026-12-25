@@ -7,6 +7,23 @@ import { newId, nowISO } from "@/lib/domain/ids";
 import {
   MAX_SNAPSHOT_BYTES, contentFromWedding, makeSlug, newProject, snapshot, snapshotBytes, type InviteContent, type InviteProject, type PublishedInvitation,
 } from "@/lib/domain/invite-studio";
+import { gateLinkPicture } from "@/components/invite/card-picture";
+
+/** The link's picture for chats. A link without one still works and shows the general picture. */
+async function linkPicture(p: InviteProject): Promise<string | undefined> {
+  if (p.design.opening !== "gate") return undefined;
+  try {
+    const blob = await gateLinkPicture(p.content, p.design, p.design.language ?? "en");
+    return await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(r.result as string);
+      r.onerror = () => reject(r.error);
+      r.readAsDataURL(blob);
+    });
+  } catch {
+    return undefined;
+  }
+}
 
 /** The couple's invitation projects, with the actions every studio page needs. */
 export function useInvites() {
@@ -51,6 +68,8 @@ export function useInvites() {
     const isMain = opts.main ?? (plan.mainId === p.id || !plan.mainId);
     const snap = snapshot(p, now);
     if (snapshotBytes(snap) > MAX_SNAPSHOT_BYTES) throw new Error("The invitation is too large to publish — try a smaller photo.");
+    const picture = await linkPicture(p);
+    if (picture && snapshotBytes({ ...snap, linkPicture: picture }) <= MAX_SNAPSHOT_BYTES) snap.linkPicture = picture;
     let slug = p.slug ?? makeSlug(p.content.brideName, p.content.groomName);
     let lastError: unknown = null;
     for (let attempt = 0; attempt < 3; attempt++) {

@@ -65,6 +65,13 @@ await page.getByRole("button", { name: "Publish", exact: true }).click();
 const link = await page.getByLabel("Invitation link").inputValue();
 ok(/\/i\//.test(link), `published ${link}`);
 
+// What chats show for the link: the closed doors with the couple's names, saved with the published invitation.
+ok(await page.getByRole("img", { name: /closed garden doors/ }).evaluate(async (img) => { await img.decode(); return img.naturalWidth === 1200 && img.naturalHeight === 630; }), "the share panel shows the picture guests get in the chat");
+ok(await page.evaluate((slug) => JSON.parse(localStorage.getItem(`wedding-os:published:${slug}`)).data.linkPicture?.startsWith("data:image/jpeg;base64,"), link.split("/i/")[1].split("?")[0]), "the picture is published with the invitation");
+const chat = await (await fetch(link, { headers: { "user-agent": "WhatsApp/2.24.1 A" } })).text();
+const og = /<head>[\s\S]*?property="og:image" content="([^"]+)"[\s\S]*?<\/head>/.exec(chat)?.[1];
+ok(og && (await fetch(og)).headers.get("content-type") === "image/jpeg", `chats find a picture for the link (${og})`);
+
 // The card can be sent as a picture, without a link (saved here; phones open the share sheet).
 await page.evaluate(() => { navigator.canShare = undefined; });
 const [pic] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Share the card as a picture" }).click()]);
@@ -134,6 +141,21 @@ await g.getByText("Joyfully accepts").click();
 await g.getByRole("button", { name: "Send my reply" }).click();
 await g.getByText("We can't wait to see you!").waitFor();
 ok(true, "guest reply sent from the garden-gate invitation");
+
+// Arriving from the chat, the doors open by themselves; the music waits for a touch.
+const auto = await ctx.newPage();
+await auto.setViewportSize({ width: 390, height: 844 });
+watch(auto);
+await auto.goto(link);
+await auto.locator('.mx-root[data-phase="0"]').waitFor();
+await auto.locator('.mx-root:not([data-phase="0"])').waitFor({ timeout: 9000 });
+ok(true, "the doors open by themselves");
+const waiting = auto.getByRole("button", { name: "Turn music on" });
+ok((await waiting.innerText()).includes("Play music"), "a button offers the music");
+const autoTrack = auto.waitForResponse((r) => r.url().endsWith("/everafter/music/evening.mp3"));
+await waiting.click();
+ok((await autoTrack).ok() && await auto.getByRole("button", { name: "Turn music off" }).isVisible(), "touching it starts the music");
+await auto.close();
 
 ok(errors.length === 0, `no page errors${errors.length ? `: ${errors.join(" | ")}` : ""}`);
 await browser.close();

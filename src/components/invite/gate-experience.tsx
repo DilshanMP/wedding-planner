@@ -68,14 +68,18 @@ function Petal({ color, edge }: { color: string; edge: string }) {
 /** Pixels per second when the page glides down by itself, and how long it rests on the envelope. */
 const GLIDE = 62;
 const ENVELOPE_REST = 3200;
+/** How long the closed doors are shown before they open by themselves (`autoOpen`). */
+const AUTO_OPEN = 2600;
 
 export function GateExperience(given: ExperienceProps) {
   // Links published before the option existed also show one time only.
   const props = given.content.onwards === undefined ? { ...given, content: { ...given.content, onwards: true } } : given;
-  const { design, guestName, addressee, framed, startOpen, silent, onOpen } = props;
+  const { design, guestName, addressee, framed, startOpen, silent, onOpen, autoOpen } = props;
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(startOpen ? 5 : 0);
   const [muted, setMuted] = useState(Boolean(silent));
+  // The doors opened by themselves: browsers allow music only after a touch, so it waits for one.
+  const [waiting, setWaiting] = useState(false);
   const [lang, setLang] = useState<GuestLanguage>(design.language ?? "en");
   const w = words(lang);
   const si = lang === "si";
@@ -169,10 +173,11 @@ export function GateExperience(given: ExperienceProps) {
 
   const at = (s: number, fn: () => void) => timers.current.push(setTimeout(fn, s * 1000));
 
-  const open = () => {
+  const open = (byItself = false) => {
     if (phase !== 0) return;
     onOpen?.();
-    if (!silent) {
+    if (byItself) setWaiting(!silent && music !== "none");
+    else if (!silent) {
       sound.current ??= new InviteSound();
       sound.current.setMuted(muted);
       sound.current.start(music);
@@ -199,6 +204,58 @@ export function GateExperience(given: ExperienceProps) {
     at(rings + T.rings + 1.4, startGlide);
   };
 
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  useEffect(() => {
+    if (!autoOpen || startOpen) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      live = false;
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      document.removeEventListener("visibilitychange", wait);
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (!live || document.hidden) return;
+      timer = setTimeout(() => {
+        stop();
+        openRef.current(true);
+      }, AUTO_OPEN);
+    };
+    // Any touch hands the doors to the guest (they may be choosing a language).
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    document.addEventListener("visibilitychange", wait);
+    // Count from when the doors can be seen, not from when they start loading.
+    const doors = new Image();
+    doors.src = `${ART}/doors.webp`;
+    doors.decode().then(wait, wait);
+    return stop;
+  }, [autoOpen, startOpen]);
+
+  const startMusic = useCallback(() => {
+    setWaiting(false);
+    sound.current ??= new InviteSound();
+    sound.current.start(music);
+  }, [music]);
+  useEffect(() => {
+    if (!waiting) return;
+    const onTouch = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest(".mx-sound")) return; // the button does it itself
+      // Swiping doesn't count as a touch that allows sound.
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
+      startMusic();
+    };
+    const events = ["click", "touchend", "keydown"] as const;
+    events.forEach((n) => window.addEventListener(n, onTouch, true));
+    return () => events.forEach((n) => window.removeEventListener(n, onTouch, true));
+  }, [waiting, startMusic]);
+
   const skip = () => {
     clear();
     if (phase === 0) onOpen?.();
@@ -212,6 +269,7 @@ export function GateExperience(given: ExperienceProps) {
   }, [startOpen, clear]);
 
   const toggleMute = () => {
+    if (waiting) return startMusic();
     const next = !muted;
     setMuted(next);
     if (!sound.current && !next && !silent) {
@@ -390,9 +448,9 @@ export function GateExperience(given: ExperienceProps) {
                   {modern ? <>{w.invitationFor}<b>{to}</b></> : <>{w.dear} <b>{to}</b></>}
                 </p>
               )}
-              <button type="button" className="mx-tap" onClick={open} aria-label={`${lang === "si" ? w.tapToOpen : design.openingText} — ${content.brideName} & ${content.groomName}`} />
+              <button type="button" className="mx-tap" onClick={() => open()} aria-label={`${lang === "si" ? w.tapToOpen : design.openingText} — ${content.brideName} & ${content.groomName}`} />
               <div className="mx-hint-wrap">
-                <button type="button" className="mx-hint" onClick={open} tabIndex={-1}><span aria-hidden="true" className="mx-hint-dot" />{lang === "si" ? w.tapToOpen : design.openingText}</button>
+                <button type="button" className="mx-hint" onClick={() => open()} tabIndex={-1}><span aria-hidden="true" className="mx-hint-dot" />{lang === "si" ? w.tapToOpen : design.openingText}</button>
                 <LangToggle lang={lang} onChange={setLang} />
               </div>
             </>
@@ -415,8 +473,8 @@ export function GateExperience(given: ExperienceProps) {
         {phase === 0 && <button type="button" className="ea-ctl" onClick={skip}>{w.skip}</button>}
         {opened && !startOpen && <button type="button" className="ea-ctl ea-ctl--icon" onClick={reset} aria-label={w.replay} title={w.replay}><RotateCcw aria-hidden="true" /></button>}
         {!silent && music !== "none" && (
-          <button type="button" className="ea-ctl ea-ctl--icon" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? w.musicOn : w.musicOff}>
-            {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+          <button type="button" className={`ea-ctl mx-sound${waiting ? "" : " ea-ctl--icon"}`} onClick={toggleMute} aria-pressed={!muted && !waiting} aria-label={muted || waiting ? w.musicOn : w.musicOff}>
+            {waiting ? <><Volume2 aria-hidden="true" />{w.musicShort}</> : muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
           </button>
         )}
       </div>

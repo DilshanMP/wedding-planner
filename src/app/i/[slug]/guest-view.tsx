@@ -70,6 +70,7 @@ export function GuestInvitation() {
   return (
     <main>
       <InvitationExperience
+        autoOpen
         content={p.content}
         design={p.design}
         addressee={addressee}

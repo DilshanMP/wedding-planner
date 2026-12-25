@@ -136,7 +136,7 @@ function Dashboard() {
       <p className="m-0 text-[14px] text-ink-muted">Want to see how it feels for guests? <Link href="/everafter" className="wos-link">Open the EverAfter showcase</Link>.</p>
 
       <Dialog open={Boolean(sharing)} onClose={() => setSharing(null)} title="Share your invitation" description="Anyone with this link can open the invitation and reply.">
-        {sharing?.slug && <SharePanel slug={sharing.slug} content={sharing.content} />}
+        {sharing?.slug && <SharePanel slug={sharing.slug} content={sharing.content} design={sharing.design} />}
       </Dialog>
       <ConfirmDialog
         open={Boolean(deleting)}

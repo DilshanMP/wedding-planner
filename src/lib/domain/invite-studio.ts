@@ -630,6 +630,8 @@ export interface PublishedSnapshot {
   content: InviteContent;
   design: InviteDesign;
   publishedAt: ISODateTime;
+  /** The picture chats show for the link (a small JPEG data URL), drawn when it was published. */
+  linkPicture?: string;
 }
 
 export interface PublishedInvitation {
@@ -677,8 +679,12 @@ export function inviteLink(origin: string, slug: string): string {
   return `${origin}/i/${slug}`;
 }
 
-export function shareMessage(content: InviteContent, link: string): string {
-  return `💌 ${content.brideName} & ${content.groomName} are getting married!\n\nTap to open our invitation (sound on 🎶):\n${link}`;
+/** The words sent with a link. Chats show the invitation's picture above them, and tapping it opens the invitation. */
+export function shareMessage(names: [string, string], link: string, lang: GuestLanguage = "en"): string {
+  const couple = names.join(" & ");
+  return lang === "si"
+    ? `💌 ${couple} විවාහ වෙනවා!\n\nආරාධනාව විවෘත කරන්න පින්තූරය ස්පර්ශ කරන්න 🎶\n${link}`
+    : `💌 ${couple} are getting married!\n\nTap the picture to open our invitation 🎶\n${link}`;
 }
 
 /** Validate a guest's reply before it's sent (the server checks again). */
