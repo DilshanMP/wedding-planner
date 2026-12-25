@@ -1,5 +1,6 @@
 import { FONTS, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
-import { clock, localise, longDate, words } from "@/lib/domain/invite-i18n";
+import { clock, coupleNames, localise, longDate, words } from "@/lib/domain/invite-i18n";
+import { SI_DISPLAY, SI_TEXT } from "@/lib/domain/sinhala-text";
 import { mix } from "@/lib/theme-colors";
 
 /**
@@ -9,7 +10,6 @@ import { mix } from "@/lib/theme-colors";
 const W = 1080;
 const H = 1446; // the frame art is 896 × 1200
 const CX = W / 2;
-const SI_HEAD = "'Abhaya Libre', 'Noto Serif Sinhala', serif";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -44,9 +44,11 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const w = words(lang);
   const { content: c } = localise(content, "", lang);
   const si = lang === "si";
-  const script = FONTS[design.fonts.names].family;
-  const head = si ? SI_HEAD : FONTS[design.fonts.headings].family;
-  const body = si ? SI_HEAD : FONTS[design.fonts.body].family;
+  const [first, second] = coupleNames(c, lang);
+  const latinScript = FONTS[design.fonts.names].family;
+  const script = si ? SI_DISPLAY : latinScript;
+  const head = si ? SI_TEXT : FONTS[design.fonts.headings].family;
+  const body = si ? SI_TEXT : FONTS[design.fonts.body].family;
   const ink = mix(design.colors.ink, "#000000", 0.25);
   const accent = design.colors.accent;
 
@@ -58,7 +60,7 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const [art] = await Promise.all([
     loadImage("/everafter/gate/frame-gold.webp"),
     // Fetch just the font files this text needs (Sinhala fonts load by character range).
-    ...[`64px ${script}`, `700 28px ${head}`, `italic 28px ${body}`, `28px ${body}`].map((f) => document.fonts.load(f, sample).catch(() => [])),
+    ...[`64px ${script}`, `84px ${latinScript}`, `700 28px ${head}`, `italic 28px ${body}`, `28px ${body}`].map((f) => document.fonts.load(f, sample).catch(() => [])),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -95,14 +97,14 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   spacing(0);
 
   // Names
-  fit(c.brideName, (s) => `${s}px ${script}`, 128, 580);
-  ctx.fillText(c.brideName, CX, 625);
+  fit(first, (s) => `${s}px ${script}`, 128, 580);
+  ctx.fillText(first, CX, 625);
   ctx.fillStyle = accent;
-  ctx.font = `84px ${script}`;
+  ctx.font = `84px ${latinScript}`;
   ctx.fillText("&", CX, 712);
   ctx.fillStyle = ink;
-  fit(c.groomName, (s) => `${s}px ${script}`, 128, 580);
-  ctx.fillText(c.groomName, CX, 818);
+  fit(second, (s) => `${s}px ${script}`, 128, 580);
+  ctx.fillText(second, CX, 818);
 
   // Divider
   ctx.strokeStyle = accent;

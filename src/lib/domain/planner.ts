@@ -302,7 +302,7 @@ export interface StationeryPlan {
   invite: InviteSettings;
 }
 
-export type InviteMusic = "music-box" | "piano" | "none";
+export type InviteMusic = "evening" | "music-box" | "piano" | "none";
 export type InviteEffect = "petals" | "sparkles" | "both";
 
 export interface InviteSettings {

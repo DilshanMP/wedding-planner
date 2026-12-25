@@ -1,13 +1,13 @@
 "use client";
 
-import { useId, type ReactNode } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import type { DesignColors } from "@/lib/domain/invite-studio";
 import { mix } from "@/lib/theme-colors";
 
 /**
  * Artwork for the "garden gate" opening: carved-plaster doors tied with a
  * silk ribbon, a floral arch stage, two gold rings and a crystal backdrop.
- * Everything is drawn here (no photos) and tinted from the design colours.
+ * Drawn here, except the photographed satin ribbon, and tinted from the design colours.
  *
  * The sculpted look comes from an SVG lighting filter: each layer's alpha is
  * used as a height map, so strokes read as ridges and faint fills as hollows.
@@ -136,45 +136,23 @@ export function GateDefs({ ids, t }: { ids: GateIds; t: GateTints }) {
 /* Ribbon                                                              */
 /* ------------------------------------------------------------------ */
 
-/** The silk band across both doors (viewBox 0 0 400 40). */
-export function RibbonBand({ ids, t, half }: { ids: GateIds; t: GateTints; half: "left" | "right" }) {
-  const d = half === "left" ? "M0 6C60 2 120 10 200 8V32C120 34 60 28 0 34Z" : "M200 8C280 10 340 2 400 6V34C340 28 280 34 200 32Z";
-  return (
-    <svg viewBox="0 0 400 40" preserveAspectRatio="none" className="mx-band-svg" aria-hidden="true">
-      <path d={d} fill={`url(#${ids.silk})`} />
-      <path d={d} fill="none" stroke={mix(t.ribbon, t.ink, 0.2)} strokeWidth="0.6" />
-    </svg>
-  );
+/**
+ * Photographed satin, coloured with the design's ribbon colour: the picture is
+ * a grey relief (mid grey = the colour itself) laid over it, cut to its own shape.
+ */
+function satin(art: string, color: string): CSSProperties {
+  const src = `url(/everafter/gate/${art}.webp)`;
+  return { backgroundColor: color, backgroundImage: src, maskImage: src, WebkitMaskImage: src };
 }
 
-/** The bow, with loops, tails and a gold monogram medallion on the knot (viewBox 0 0 200 200). */
-export function RibbonBow({ ids, t, monogram, font }: { ids: GateIds; t: GateTints; monogram: string; font: string }) {
-  const edge = mix(t.ribbon, t.ink, 0.22);
-  const fold = mix(t.ribbon, t.ink, 0.12);
-  return (
-    <svg viewBox="0 0 200 200" className="mx-bow-svg" aria-hidden="true">
-      <g className="mx-bow-tails">
-        <path d="M92 92C80 120 62 150 40 186L58 192C74 160 90 126 100 98Z" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        <path d="M108 92C122 122 140 150 168 182L150 190C130 160 112 128 100 98Z" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        <path d="M40 186l3 4 3-4 3 5 3-4 3 5" stroke={edge} strokeWidth="0.8" fill="none" />
-        <path d="M150 190l3-4 3 5 3-4 3 5 3-4" stroke={edge} strokeWidth="0.8" fill="none" />
-      </g>
-      <g className="mx-bow-loops">
-        <path d="M100 96C78 66 30 50 18 78C8 104 54 116 100 104Z" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        <path d="M100 96C122 66 170 50 182 78C192 104 146 116 100 104Z" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        <path d="M96 98C70 80 40 72 30 82" stroke={fold} strokeWidth="1.4" fill="none" />
-        <path d="M104 98C130 80 160 72 170 82" stroke={fold} strokeWidth="1.4" fill="none" />
-        <ellipse cx="100" cy="100" rx="12" ry="14" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        <circle cx="100" cy="100" r="25" fill={`url(#${ids.gold})`} stroke="#7A5820" strokeWidth="0.8" />
-        {Array.from({ length: 28 }, (_, i) => {
-          const a = (i / 28) * Math.PI * 2;
-          return <circle key={i} cx={r1(100 + Math.cos(a) * 22.4)} cy={r1(100 + Math.sin(a) * 22.4)} r="1.1" fill="#FFF4CF" stroke="#8A6526" strokeWidth="0.3" />;
-        })}
-        <circle cx="100" cy="100" r="19.5" fill={t.card} stroke="#8A6526" strokeWidth="0.7" />
-        <text x="100" y="104" textAnchor="middle" fontFamily={font} fontSize={monogram.length > 5 ? 8.5 : 12.5} fontWeight="600" fill="#7A5820">{monogram}</text>
-      </g>
-    </svg>
-  );
+/** One half of the satin band across both doors. */
+export function RibbonBand({ t, half }: { t: GateTints; half: "left" | "right" }) {
+  return <div className={`mx-satin mx-satin--${half}`} style={satin("ribbon-band", t.ribbon)} aria-hidden="true" />;
+}
+
+/** The hand-tied bow; its knot sits on the band. */
+export function RibbonBow({ t }: { t: GateTints }) {
+  return <div className="mx-satin" style={satin("ribbon-bow", t.ribbon)} aria-hidden="true" />;
 }
 
 export function Sparkle({ x, y, s, className, style }: { x: number; y: number; s: number; className?: string; style?: React.CSSProperties }) {
@@ -258,7 +236,7 @@ export function Sketch({ name, className }: { name: SketchName; className?: stri
 /** Pick a sketch for a moment of the day from its title. */
 export function sketchFor(title: string): SketchName {
   const t = title.toLowerCase();
-  if (/poruwa|ceremony|vow|church|temple|kovil|ring/.test(t)) return "rings";
+  if (/poruwa|පෝරු|ceremony|vow|church|temple|kovil|ring/.test(t)) return "rings";
   if (/arriv|welcome|guest|reception/.test(t)) return "bouquet";
   if (/cocktail|drink|toast|champagne|bar/.test(t)) return "glasses";
   if (/cake/.test(t)) return "cake";

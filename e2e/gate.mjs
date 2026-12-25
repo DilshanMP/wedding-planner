@@ -85,6 +85,8 @@ ok((await g.locator(".mx-to").innerText()).toLowerCase().includes("you & your fa
 await g.getByRole("radio", { name: "සිංහල" }).click();
 ok((await g.locator(".mx-to").innerText()).includes("ඔබට සහ ඔබේ පවුලේ සැමට"), "Sinhala greeting");
 ok((await g.locator(".mx-hint").innerText()).includes("ස්පර්ශ කරන්න"), "Sinhala tap hint");
+ok((await g.locator(".mx-stage").textContent()).includes("පෝරුවේ චාරිත්\u200Dරය"), "the Poruwa ceremony is written with joined letters");
+ok(await g.evaluate(async () => (await Promise.all(["Display", "Text", "UI"].map((f) => document.fonts.load(`600 20px "Invite Sinhala ${f}"`, "ත්\u200Dර")))).every((f) => f.length > 0)), "the Sinhala fonts load");
 await g.getByRole("radio", { name: "English" }).click();
 ok((await g.locator(".mx-hint").innerText()).toLowerCase().includes("tap to open"), "back to English");
 await g.waitForTimeout(800);
@@ -93,7 +95,9 @@ const left = await brightness(g, { x: 20, y: 200, width: 150, height: 300 });
 const right = await brightness(g, { x: 220, y: 200, width: 150, height: 300 });
 ok(left > 150 && right > 150 && Math.abs(left - right) < 30, `both doors are carved white (left ${Math.round(left)}, right ${Math.round(right)})`);
 if (S) await g.screenshot({ path: `${S}/gate-closed.png` });
+const track = g.waitForResponse((r) => r.url().endsWith("/everafter/music/evening.mp3"));
 await g.locator(".mx-hint").click();
+ok((await track).ok(), "the evening music starts on the tap");
 await g.locator(".mx-petal").first().waitFor({ state: "attached", timeout: 3000 });
 ok(await g.locator(".mx-petal").count() > 20, "petals burst upward as the ribbon opens");
 await g.waitForTimeout(1000);

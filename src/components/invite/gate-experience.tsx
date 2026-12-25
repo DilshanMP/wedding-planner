@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronDown, FastForward, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { ADDRESS_TEXT, FONTS, initials, readableOn, type GuestLanguage } from "@/lib/domain/invite-studio";
-import { clock, localise, shortDate, words } from "@/lib/domain/invite-i18n";
+import { ADDRESS_TEXT, FONTS, musicOf, readableOn, type GuestLanguage } from "@/lib/domain/invite-studio";
+import { clock, coupleNames, localise, shortDate, words } from "@/lib/domain/invite-i18n";
+import { SI_DISPLAY, SI_TEXT } from "@/lib/domain/sinhala-text";
 import { InviteSound } from "@/lib/invite-sound";
 import { mix } from "@/lib/theme-colors";
 import { CrystalBackdrop, GateDefs, RibbonBand, RibbonBow, Sparkle, gateTints, useGateIds } from "./gate-art";
@@ -77,6 +78,8 @@ export function GateExperience(given: ExperienceProps) {
   const [muted, setMuted] = useState(Boolean(silent));
   const [lang, setLang] = useState<GuestLanguage>(design.language ?? "en");
   const w = words(lang);
+  const si = lang === "si";
+  const music = musicOf(design);
   const content = localise(props.content, design.closingMessage, lang).content;
   // Scrolling down the page hides the corner buttons so they never cover the text; scrolling up brings them back.
   const [tucked, setTucked] = useState(false);
@@ -99,9 +102,11 @@ export function GateExperience(given: ExperienceProps) {
   const modern = design.addressing !== "name" || !guestName;
   const kind = addressee ?? (guestName ? "you" : design.publicAddress !== "none" ? design.publicAddress : null);
   const to = modern ? (kind ? ADDRESS_TEXT[kind][lang] : null) : guestName ?? null;
-  const script = FONTS[design.fonts.names].family;
-  const head = lang === "si" ? "'Abhaya Libre', 'Noto Serif Sinhala', serif" : FONTS[design.fonts.headings].family;
-  const body = lang === "si" ? "'Abhaya Libre', 'Noto Serif Sinhala', serif" : FONTS[design.fonts.body].family;
+  const [first, second] = coupleNames(content, lang);
+  const latinScript = FONTS[design.fonts.names].family;
+  const script = si ? SI_DISPLAY : latinScript;
+  const head = si ? SI_TEXT : FONTS[design.fonts.headings].family;
+  const body = si ? SI_TEXT : FONTS[design.fonts.body].family;
   const nameSize = (n: string) => Math.max(34, Math.min(64, 540 / Math.max(6, n.length * 0.55)));
   const tint = mix(c.floralA, "#ffffff", 0.15);
   const petal = [mix(c.floralA, "#f0c4b4", 0.35), mix(c.floralA, c.seal, 0.35), mix(c.floralA, "#fff4ea", 0.45), mix(c.floralB, "#fff4ea", 0.3)];
@@ -170,7 +175,7 @@ export function GateExperience(given: ExperienceProps) {
     if (!silent) {
       sound.current ??= new InviteSound();
       sound.current.setMuted(muted);
-      sound.current.start(design.music);
+      sound.current.start(music);
       sound.current.chime();
     }
     if (reduce) {
@@ -211,7 +216,7 @@ export function GateExperience(given: ExperienceProps) {
     setMuted(next);
     if (!sound.current && !next && !silent) {
       sound.current = new InviteSound();
-      sound.current.start(design.music);
+      sound.current.start(music);
     }
     sound.current?.setMuted(next);
   };
@@ -226,6 +231,7 @@ export function GateExperience(given: ExperienceProps) {
     "--mx-glow": mix(c.accent, "#fff3d6", 0.55),
     "--mx-tint-color": tint,
     "--mx-script": script,
+    "--mx-amp": latinScript,
     "--mx-head": head,
     "--mx-body": body,
     "--ea-bg": c.background,
@@ -237,7 +243,7 @@ export function GateExperience(given: ExperienceProps) {
     "--ea-names": script,
     "--ea-head": head,
     "--ea-body": body,
-  }) as CSSProperties, [c, tint, script, head, body]);
+  }) as CSSProperties, [c, tint, script, latinScript, head, body]);
 
   const opened = phase === 5;
   const show = (p: Phase) => phase >= p;
@@ -249,7 +255,7 @@ export function GateExperience(given: ExperienceProps) {
   const camera = phase === 3 ? { scale: 1.2, y: "-3%" } : phase === 4 ? { scale: 1.06, y: "0%" } : { scale: 1, y: "0%" };
 
   return (
-    <div className={`mx-root${framed ? " mx-root--framed" : ""}${lang === "si" ? " is-si" : ""}`} style={vars} data-phase={phase} lang={lang}>
+    <div className={`mx-root${framed ? " mx-root--framed" : ""}${si ? " is-si" : ""}`} style={vars} data-phase={phase} lang={lang}>
       <div className="mx-crystal" aria-hidden="true">
         <CrystalBackdrop c={c} />
         <div className="mx-prism" />
@@ -277,16 +283,16 @@ export function GateExperience(given: ExperienceProps) {
 
                 {/* Card text on the blank panel */}
                 {[
-                  <text key="k" x={CX} y={588 - up / 2} textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 20 : 13} fontWeight="700" letterSpacing={lang === "si" ? 0.3 : 2.2} fill={ink}>{lang === "si" ? w.gettingMarried : w.gettingMarried.toUpperCase()}</text>,
-                  <text key="b" x={CX} y={672 - up} textAnchor="middle" fontFamily={script} fontSize={nameSize(content.brideName)} fill={ink}>{content.brideName}</text>,
-                  <text key="a" x={CX} y={716 - up * 1.2} textAnchor="middle" fontFamily={script} fontSize="34" fill={c.accent}>&amp;</text>,
-                  <text key="g" x={CX} y={772 - up * 1.6} textAnchor="middle" fontFamily={script} fontSize={nameSize(content.groomName)} fill={ink}>{content.groomName}</text>,
+                  <text key="k" x={CX} y={588 - up / 2} textAnchor="middle" fontFamily={head} fontSize={si ? 18 : 13} fontWeight="700" letterSpacing={si ? 0 : 2.2} fill={ink}>{si ? w.gettingMarried : w.gettingMarried.toUpperCase()}</text>,
+                  <text key="b" x={CX} y={672 - up} textAnchor="middle" fontFamily={script} fontWeight={si ? 700 : 400} fontSize={nameSize(first)} fill={ink}>{first}</text>,
+                  <text key="a" x={CX} y={716 - up * 1.2} textAnchor="middle" fontFamily={latinScript} fontSize="34" fill={c.accent}>&amp;</text>,
+                  <text key="g" x={CX} y={772 - up * 1.6} textAnchor="middle" fontFamily={script} fontWeight={si ? 700 : 400} fontSize={nameSize(second)} fill={ink}>{second}</text>,
                   <g key="d" transform={`translate(0 ${-up * 1.9})`}><path d={`M${CX - 70} 812H${CX - 12}M${CX + 12} 812H${CX + 70}`} stroke={c.accent} strokeWidth="1.6" /><path d={`M${CX} 805L${CX + 7} 812L${CX} 819L${CX - 7} 812Z`} fill={c.accent} /></g>,
-                  <text key="t" x={CX} y={856 - up * 2.1} textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 22 : 18} fontWeight="700" letterSpacing={lang === "si" ? 0.5 : 3.6} fill={ink}>{shortDate(content.date, lang)}</text>,
+                  <text key="t" x={CX} y={856 - up * 2.1} textAnchor="middle" fontFamily={head} fontSize={si ? 20 : 18} fontWeight="700" letterSpacing={si ? 0 : 3.6} fill={ink}>{shortDate(content.date, lang)}</text>,
                   when && (
                     <g key="w">
-                      <text x={CX} y="845" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 16 : 12} fontWeight="700" letterSpacing={lang === "si" ? 0.3 : 2} fill={ink}>{lang === "si" ? when.title : when.title.toUpperCase()}</text>
-                      <text x={CX} y="867" textAnchor="middle" fontFamily={head} fontSize="18" fontWeight="600" fill={ink}>{when.time}</text>
+                      <text x={CX} y="845" textAnchor="middle" fontFamily={head} fontSize={si ? 16.5 : 12} fontWeight="700" letterSpacing={si ? 0 : 2} fill={ink}>{si ? when.title : when.title.toUpperCase()}</text>
+                      <text x={CX} y="867" textAnchor="middle" fontFamily={head} fontSize={si ? 17 : 18} fontWeight="600" fill={ink}>{when.time}</text>
                     </g>
                   ),
                   <text key="v" x={CX} y={when ? 899 : 892} textAnchor="middle" fontFamily={head} fontSize={Math.max(12, Math.min(23, 440 / Math.max(1, content.venueName.length)))} fontWeight="700" fill={ink}>{content.venueName}</text>,
@@ -344,15 +350,15 @@ export function GateExperience(given: ExperienceProps) {
             <div className="mx-ribbon" aria-hidden="true">
               <motion.div className="mx-band mx-band--l" initial={false} animate={show(1) ? { x: "-75%", y: 160, rotate: -16, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon * 1.3, ease: [0.5, 0, 0.75, 0.4] }}>
-                <RibbonBand ids={ids} t={t} half="left" />
+                <RibbonBand t={t} half="left" />
               </motion.div>
               <motion.div className="mx-band mx-band--r" initial={false} animate={show(1) ? { x: "75%", y: 180, rotate: 14, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon * 1.3, ease: [0.5, 0, 0.75, 0.4] }}>
-                <RibbonBand ids={ids} t={t} half="right" />
+                <RibbonBand t={t} half="right" />
               </motion.div>
               <motion.div className="mx-bow" initial={false} animate={show(1) ? { scale: 0.3, y: -40, rotate: 20, opacity: 0 } : { scale: 1, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon, ease: [0.45, 0, 0.7, 0.5] }}>
-                <RibbonBow ids={ids} t={t} monogram={design.seal.text || initials(content.brideName, content.groomName)} font={FONTS[design.fonts.headings].family} />
+                <RibbonBow t={t} />
               </motion.div>
             </div>
           )}
@@ -408,7 +414,7 @@ export function GateExperience(given: ExperienceProps) {
         {phase > 0 && phase < 5 && <button type="button" className="ea-ctl" onClick={skip}><FastForward aria-hidden="true" />{w.skipShort}</button>}
         {phase === 0 && <button type="button" className="ea-ctl" onClick={skip}>{w.skip}</button>}
         {opened && !startOpen && <button type="button" className="ea-ctl ea-ctl--icon" onClick={reset} aria-label={w.replay} title={w.replay}><RotateCcw aria-hidden="true" /></button>}
-        {!silent && design.music !== "none" && (
+        {!silent && music !== "none" && (
           <button type="button" className="ea-ctl ea-ctl--icon" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? w.musicOn : w.musicOff}>
             {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
           </button>

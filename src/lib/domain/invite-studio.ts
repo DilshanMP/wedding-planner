@@ -34,7 +34,7 @@ export const ANIMATION_PRESETS = ["gentle", "cinematic", "swift", "royal"] as co
 export type AnimationPreset = (typeof ANIMATION_PRESETS)[number];
 export const AMBIENCES = ["petals", "sparkles", "golddust", "leaves", "none"] as const;
 export type Ambience = (typeof AMBIENCES)[number];
-export const MUSIC = ["music-box", "piano", "none"] as const;
+export const MUSIC = ["evening", "music-box", "piano", "none"] as const;
 export type Music = (typeof MUSIC)[number];
 export const PHOTO_PLACEMENTS = ["card", "reveal", "both", "none"] as const;
 export type PhotoPlacement = (typeof PHOTO_PLACEMENTS)[number];
@@ -86,7 +86,7 @@ export const ADDRESS_TEXT: Record<AddressKind, { en: string; si: string }> = {
 };
 export type GuestLanguage = "en" | "si";
 /** Sinhala versions of the couple's own wording, shown when a guest picks සිංහල. */
-export interface SinhalaText { inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; closing: string }
+export interface SinhalaText { brideName: string; groomName: string; inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; closing: string }
 
 export interface InviteDesign {
   templateId: string;
@@ -113,6 +113,10 @@ export interface InviteDesign {
   /** Language guests see first; they can switch. */
   language: GuestLanguage;
   photo: { src: string | null; x: number; y: number; zoom: number; placement: PhotoPlacement };
+  /** Garden gate: the couple's own picture in place of the carved couple. Kept with their invitation only. */
+  couplePicture?: string | null;
+  /** The music was picked (or set by the current template), so older defaults may not replace it. */
+  musicSet?: boolean;
 }
 
 export interface InviteContent {
@@ -209,7 +213,7 @@ export interface InviteTemplate {
   name: string;
   tagline: string;
   mood: string[];
-  design: Omit<InviteDesign, "templateId" | "photo" | "openingText" | "closingMessage" | "showCountdown" | "showDayPlan" | "addressing" | "opening" | "publicAddress" | "language" | "music"> & { music: Music; opening?: Opening };
+  design: Omit<InviteDesign, "templateId" | "photo" | "openingText" | "closingMessage" | "showCountdown" | "showDayPlan" | "addressing" | "opening" | "publicAddress" | "language" | "music" | "couplePicture" | "musicSet"> & { music: Music; opening?: Opening };
   /** Static (no ambience, quick reveal) or animated by default. */
   animated: boolean;
 }
@@ -233,7 +237,7 @@ export const TEMPLATES: InviteTemplate[] = [
       scale: { names: 1, body: 1 },
       animation: { preset: "cinematic", speed: 1 },
       ambience: "sparkles",
-      music: "piano",
+      music: "evening",
       opening: "gate",
     },
   }),
@@ -440,6 +444,8 @@ export function designFromTemplate(templateId: string, keep?: Partial<InviteDesi
     opening: tpl.design.opening ?? "envelope",
     publicAddress: keep?.publicAddress ?? "none",
     language: keep?.language ?? "en",
+    couplePicture: keep?.couplePicture ?? null,
+    musicSet: true,
     photo: keep?.photo ?? { src: null, x: 50, y: 50, zoom: 1, placement: "none" },
   };
 }
@@ -472,7 +478,7 @@ export function contentFromWedding(w: Pick<Wedding, "brideName" | "groomName" | 
     maxParty: 2,
     moments,
     story: [],
-    si: { inviteMessage: "", ceremonyTitle: "පෝරුව චාරිත්‍රය", receptionTitle: "මංගල සාදය", dressCode: "", closing: "" },
+    si: { brideName: "", groomName: "", inviteMessage: "", ceremonyTitle: "පෝරුවේ චාරිත්‍රය", receptionTitle: "මංගල සාදය", dressCode: "", closing: "" },
   };
 }
 
@@ -499,6 +505,11 @@ export function applyTemplate(project: InviteProject, templateId: string): Invit
   return { ...project, design };
 }
 
+/** Garden-gate invitations saved before the evening piece existed carried the old default; play the evening piece there too. */
+export function musicOf(design: Pick<InviteDesign, "music" | "musicSet" | "opening">): Music {
+  return design.opening === "gate" && !design.musicSet && design.music !== "none" ? "evening" : design.music;
+}
+
 /** Old saves may miss newer fields; fill them so rendering never breaks. */
 export function normalizeProject(p: Partial<InviteProject> & { id: ID }, now: string): InviteProject {
   const base = designFromTemplate(p.design?.templateId ?? "ivory-champagne");
@@ -513,6 +524,7 @@ export function normalizeProject(p: Partial<InviteProject> & { id: ID }, now: st
     design: {
       ...base,
       ...d,
+      ...(p.design ? { music: musicOf({ ...base, ...d, musicSet: d.musicSet }), musicSet: true } : {}),
       colors: { ...base.colors, ...(d.colors ?? {}) },
       envelope: { ...base.envelope, ...(d.envelope ?? {}) },
       seal: { ...base.seal, ...(d.seal ?? {}) },

@@ -8,6 +8,7 @@ import {
 } from "@/lib/domain/invite-studio";
 import { usePlanner } from "@/lib/hooks/use-planner";
 import { generateWording, type Language, type Length, type Tone, type Tradition } from "@/lib/domain/invite-wording";
+import { sinhalaName } from "@/lib/domain/sinhala-text";
 import { isMapsUrl } from "@/lib/domain/invite-links";
 import { ChoiceChips, NumberField, SelectField, TextArea, TextField, Toggle } from "@/components/ui/fields";
 import { cx } from "@/components/ui/primitives";
@@ -26,7 +27,7 @@ const LABEL: Record<string, string> = {
   double: "Double frame", floral: "Floral frame", thin: "Thin line",
   roses: "Roses", wildflowers: "Wildflowers", eucalyptus: "Eucalyptus", orchids: "Orchids",
   gentle: "Gentle", cinematic: "Cinematic", swift: "Swift", petals: "Falling petals", sparkles: "Sparkles", golddust: "Gold dust",
-  "music-box": "Music box", piano: "Soft piano",
+  evening: "Evening romance", "music-box": "Music box", piano: "Soft piano",
   card: "On the card", reveal: "After opening", both: "Both",
 };
 const label = (v: string) => LABEL[v] ?? v.charAt(0).toUpperCase() + v.slice(1);
@@ -193,6 +194,8 @@ export function WordingPanel({ p, change }: { p: InviteProject; change: Change }
 
 
 const SI_FIELDS: [keyof SinhalaText, string, boolean][] = [
+  ["groomName", "Groom's name (සිංහල)", false],
+  ["brideName", "Bride's name (සිංහල)", false],
   ["inviteMessage", "Invitation message (සිංහල)", true],
   ["ceremonyTitle", "Ceremony name (සිංහල)", false],
   ["receptionTitle", "Reception name (සිංහල)", false],
@@ -203,6 +206,7 @@ const SI_FIELDS: [keyof SinhalaText, string, boolean][] = [
 function SinhalaSection({ p, change }: { p: InviteProject; change: Change }) {
   const si = p.content.si;
   const setSi = (k: keyof SinhalaText, v: string) => change((x) => ({ ...x, content: { ...x.content, si: { ...x.content.si, [k]: v.slice(0, 600) } } }), `si.${k}`);
+  const suggested: Partial<SinhalaText> = { brideName: sinhalaName(p.content.brideName), groomName: sinhalaName(p.content.groomName) };
   const suggest = () => {
     const idea = generateWording(p.content, { tone: "formal", tradition: "traditional", language: "si", length: "short", variant: 0 });
     change((x) => ({ ...x, content: { ...x.content, si: { ...x.content.si, inviteMessage: x.content.si.inviteMessage || idea.inviteMessage, closing: x.content.si.closing || idea.closingMessage } } }), "si.suggest");
@@ -213,7 +217,7 @@ function SinhalaSection({ p, change }: { p: InviteProject; change: Change }) {
         options={[{ value: "en", label: "English" }, { value: "si", label: "සිංහල" }]} />
       {SI_FIELDS.map(([k, label, long]) => long
         ? <TextArea key={k} label={label} rows={3} value={si[k]} onChange={(v) => setSi(k, v)} />
-        : <TextField key={k} label={label} value={si[k]} onChange={(v) => setSi(k, v)} />)}
+        : <TextField key={k} label={label} placeholder={suggested[k]} value={si[k]} onChange={(v) => setSi(k, v)} />)}
       <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm self-start" onClick={suggest}><Wand2 className="wos-icon" aria-hidden="true" />Suggest Sinhala wording</button>
     </Section>
   );
@@ -385,6 +389,7 @@ export function PhotoPanel({ p, change, onError }: { p: InviteProject; change: C
           <button type="button" className="wos-btn wos-btn--primary self-start" disabled={busy} onClick={() => input.current?.click()}><ImagePlus className="wos-icon" aria-hidden="true" />{busy ? "Adding…" : "Add a photo"}</button>
         )}
       </Section>
+      {p.design.opening === "gate" && <CouplePicture p={p} change={change} onError={onError} />}
     </div>
   );
 }
@@ -405,12 +410,44 @@ export function MotionPanel({ p, change, onReplay }: { p: InviteProject; change:
         <p className="m-0 text-[13px] text-ink-muted">Guests who prefer less motion (a phone setting) go straight to the invitation.</p>
       </Section>
       <Section title="Sound">
-        <ChoiceChips label="Music" value={d.music} onChange={(v) => set((x) => ({ ...x, music: v }), "music")} options={opts(MUSIC, { none: "No music" })} />
+        <ChoiceChips label="Music" value={d.music} onChange={(v) => set((x) => ({ ...x, music: v, musicSet: true }), "music")} options={opts(MUSIC, { none: "No music" })} />
         <p className="m-0 text-[13px] text-ink-muted">Music starts only after the guest taps to open, and they can mute it any time.</p>
       </Section>
       <Section title="Extras">
         <Toggle label="Show a countdown" checked={d.showCountdown} onChange={(v) => set((x) => ({ ...x, showCountdown: v }), "countdown")} />
       </Section>
     </div>
+  );
+}
+
+/** The carved couple on garden-gate invitations can be the couple's own picture. */
+function CouplePicture({ p, change, onError }: { p: InviteProject; change: Change; onError: (m: string) => void }) {
+  const { design: set } = useSetters(change);
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const own = p.design.couplePicture;
+  return (
+    <Section title="Carved couple" hint="The stone couple after the opening. Add your own picture (portrait, about 3:4) and only your invitation uses it.">
+      <input ref={input} type="file" accept="image/*" className="sr-only" aria-label="Choose a couple picture" onChange={async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        setBusy(true);
+        try {
+          const src = await photoToDataUrl(file);
+          set((x) => ({ ...x, couplePicture: src }), "couple");
+        } catch (err) {
+          onError(err instanceof Error ? err.message : "Couldn't add the picture.");
+        } finally {
+          setBusy(false);
+        }
+      }} />
+      {/* eslint-disable-next-line @next/next/no-img-element -- local data URL or static art */}
+      <img src={own || "/everafter/gate/couple-stone.webp"} alt={own ? "Your couple picture" : "The carved couple"} className="mx-auto aspect-[836/1140] w-full max-w-[200px] rounded-[var(--radius-lg)] border border-line object-cover" />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" disabled={busy} onClick={() => input.current?.click()}><ImagePlus className="wos-icon" aria-hidden="true" />{busy ? "Adding…" : own ? "Change picture" : "Use our own picture"}</button>
+        {own && <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => set((x) => ({ ...x, couplePicture: null }), "couple")}><Trash2 className="wos-icon" aria-hidden="true" />Use the carved couple</button>}
+      </div>
+    </Section>
   );
 }
