@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, matchColors, newProject,
-  normalizeInvites, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
+  normalizeInvites, paletteFromTheme, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
 } from "../invite-studio";
+import { calendarFile, startInstant } from "../invite-links";
 import { generateWording } from "../invite-wording";
 import { contrast } from "../../theme-colors";
 import { LocalPublished } from "../../data/published";
@@ -53,6 +54,24 @@ describe("smart colours", () => {
       expect(contrast(p.ink, p.card)).toBeGreaterThanOrEqual(7);
       expect(contrast(readableOn(p.seal), p.seal)).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe("one ceremony time, onwards", () => {
+  it("counts down to the ceremony and leaves the reception out of the calendar", () => {
+    const c = { ...contentFromWedding(wedding), time: "16:00", ceremonyTime: "17:00", onwards: true };
+    expect(startInstant(c).toISOString()).toBe("2027-05-27T11:30:00.000Z");
+    expect(calendarFile(c, "x")).toContain("17:00 onwards");
+    expect(calendarFile(c, "x")).not.toContain("Reception");
+    expect(startInstant({ ...c, onwards: false }).toISOString()).toBe("2027-05-27T10:30:00.000Z");
+  });
+
+  it("stays off for invitations saved before the option existed", () => {
+    expect(normalizeInvites({ projects: [{ id: "x" } as never] }, now).projects[0].content.onwards).toBeFalsy();
+  });
+
+  it("uses the hand-tuned ivory, champagne and dusty-pink palette for the default look", () => {
+    expect(paletteFromTheme(["#b9787f", "#dcc6a2", "#fbf7f0", "#a8875a"])).toEqual(designFromTemplate("crystal-gate").colors);
   });
 });
 

@@ -134,6 +134,8 @@ export interface InviteContent {
   receptionTitle: string;
   receptionTime: string;
   receptionVenue: string;
+  /** Show only the ceremony time, as "5:00 PM onwards": no reception time or day plan. */
+  onwards?: boolean;
   venueName: string;
   address: string;
   mapsUrl: string;
@@ -196,6 +198,12 @@ export const BRAND = {
   gold: "#C6A15B",
 } as const;
 
+/** The house palette: ivory paper, champagne plaster, dusty-pink silk, gold accents. */
+export const IVORY_CHAMPAGNE_PINK: DesignColors = {
+  background: BRAND.ivory, envelope: "#F3E6CF", liner: BRAND.champagne, card: "#FFFDF8", ink: "#4A2F35",
+  accent: "#A9823F", seal: "#B9787F", floralA: BRAND.dustyPink, floralB: BRAND.champagne,
+};
+
 export interface InviteTemplate {
   id: string;
   name: string;
@@ -216,7 +224,7 @@ export const TEMPLATES: InviteTemplate[] = [
     mood: ["Cinematic", "Romantic", "New"],
     animated: true,
     design: {
-      colors: { background: "#F6F1EC", envelope: "#EEE5DB", liner: "#E9DCD6", card: "#FFFDFA", ink: "#3E3438", accent: "#B48C46", seal: "#B9787F", floralA: "#EBD9D7", floralB: "#E3D7C3" },
+      colors: { ...IVORY_CHAMPAGNE_PINK },
       envelope: { flap: "pointed", texture: "smooth", liner: "florals" },
       seal: { style: "none", text: "" },
       card: { layout: "arch", shape: "arch", ornament: "thin" },
@@ -450,7 +458,7 @@ export function contentFromWedding(w: Pick<Wedding, "brideName" | "groomName" | 
     date: w.weddingDate,
     time: moments.map((m) => m.time).sort()[0] ?? "17:00",
     ceremonyTitle: "Poruwa ceremony",
-    ceremonyTime: moments.find((m) => /poruwa/i.test(m.title))?.time ?? "17:30",
+    ceremonyTime: moments.find((m) => /poruwa/i.test(m.title))?.time ?? "17:00",
     ceremonyVenue: "",
     receptionTitle: "Reception & dinner",
     receptionTime: "19:00",
@@ -570,6 +578,8 @@ export function matchColors(primary: string, mood: "light" | "dark" = "light"): 
  * ([0] main, [1] second, [2] light, [3] accent/gold).
  */
 export function paletteFromTheme(theme: string[]): DesignColors {
+  // "Ivory, champagne & dusty pink" (the default look) has its own hand-tuned palette.
+  if (theme.slice(0, 4).join().toLowerCase() === "#b9787f,#dcc6a2,#fbf7f0,#a8875a") return { ...IVORY_CHAMPAGNE_PINK };
   const pick = (i: number, fallback: string) => (theme[i] && parseHex(theme[i]) ? theme[i] : fallback);
   const main = pick(0, BRAND.dustyPink);
   const second = pick(1, BRAND.champagne);

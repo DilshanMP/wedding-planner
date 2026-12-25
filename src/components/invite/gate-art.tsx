@@ -51,7 +51,7 @@ export function gateTints(c: DesignColors): GateTints {
     rose: mix(c.floralA, base, 0.45),
     leaf: mix(c.floralB, base, 0.55),
     curtain: mix(c.liner, c.card, 0.35),
-    ribbon: mix(c.card, "#ffffff", 0.5),
+    ribbon: mix(c.seal, c.floralA, 0.7),
     ink: c.ink,
     gold: c.accent,
     card: c.card,
@@ -90,11 +90,11 @@ export function GateDefs({ ids, t }: { ids: GateIds; t: GateTints }) {
       <filter id={ids.blurWide} x="-80%" y="-10%" width="260%" height="120%"><feGaussianBlur stdDeviation="18" /></filter>
 
       <linearGradient id={ids.silk} x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stopColor={mix(t.ribbon, t.ink, 0.1)} />
-        <stop offset="0.28" stopColor="#ffffff" />
-        <stop offset="0.55" stopColor={mix(t.ribbon, t.ink, 0.06)} />
-        <stop offset="0.8" stopColor="#ffffff" />
-        <stop offset="1" stopColor={mix(t.ribbon, t.ink, 0.16)} />
+        <stop offset="0" stopColor={mix(t.ribbon, t.ink, 0.12)} />
+        <stop offset="0.26" stopColor={mix(t.ribbon, "#ffffff", 0.62)} />
+        <stop offset="0.52" stopColor={t.ribbon} />
+        <stop offset="0.78" stopColor={mix(t.ribbon, "#ffffff", 0.42)} />
+        <stop offset="1" stopColor={mix(t.ribbon, t.ink, 0.22)} />
       </linearGradient>
       <linearGradient id={ids.gold} x1="0" y1="0" x2="1" y2="1">
         <stop offset="0" stopColor="#8A6526" />
@@ -147,8 +147,8 @@ export function RibbonBand({ ids, t, half }: { ids: GateIds; t: GateTints; half:
   );
 }
 
-/** The bow, with loops, knot and frayed tails (viewBox 0 0 200 200). */
-export function RibbonBow({ ids, t }: { ids: GateIds; t: GateTints }) {
+/** The bow, with loops, tails and a gold monogram medallion on the knot (viewBox 0 0 200 200). */
+export function RibbonBow({ ids, t, monogram, font }: { ids: GateIds; t: GateTints; monogram: string; font: string }) {
   const edge = mix(t.ribbon, t.ink, 0.22);
   const fold = mix(t.ribbon, t.ink, 0.12);
   return (
@@ -165,8 +165,13 @@ export function RibbonBow({ ids, t }: { ids: GateIds; t: GateTints }) {
         <path d="M96 98C70 80 40 72 30 82" stroke={fold} strokeWidth="1.4" fill="none" />
         <path d="M104 98C130 80 160 72 170 82" stroke={fold} strokeWidth="1.4" fill="none" />
         <ellipse cx="100" cy="100" rx="12" ry="14" fill={`url(#${ids.silk})`} stroke={edge} strokeWidth="0.8" />
-        {/* Tiny pearls on the knot. */}
-        {[[-4, -5], [4, -4], [0, 2], [-5, 5], [5, 6]].map(([dx, dy], i) => <circle key={i} cx={100 + dx} cy={100 + dy} r="1.8" fill="#ffffff" stroke={edge} strokeWidth="0.4" />)}
+        <circle cx="100" cy="100" r="25" fill={`url(#${ids.gold})`} stroke="#7A5820" strokeWidth="0.8" />
+        {Array.from({ length: 28 }, (_, i) => {
+          const a = (i / 28) * Math.PI * 2;
+          return <circle key={i} cx={r1(100 + Math.cos(a) * 22.4)} cy={r1(100 + Math.sin(a) * 22.4)} r="1.1" fill="#FFF4CF" stroke="#8A6526" strokeWidth="0.3" />;
+        })}
+        <circle cx="100" cy="100" r="19.5" fill={t.card} stroke="#8A6526" strokeWidth="0.7" />
+        <text x="100" y="104" textAnchor="middle" fontFamily={font} fontSize={monogram.length > 5 ? 8.5 : 12.5} fontWeight="600" fill="#7A5820">{monogram}</text>
       </g>
     </svg>
   );

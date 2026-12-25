@@ -61,7 +61,7 @@ function Message({ content, w }: { content: InviteContent; w: InviteWords }) {
 
 function Column({ side }: { side: "l" | "r" }) {
   // eslint-disable-next-line @next/next/no-img-element -- static art
-  return <img src={`${ART}/column.webp`} alt="" aria-hidden="true" className={`mx-col mx-col--${side}`} loading="lazy" />;
+  return <img src={`${ART}/column-gold.webp`} alt="" aria-hidden="true" className={`mx-col mx-col--${side}`} loading="lazy" />;
 }
 
 function Count({ content, w }: { content: InviteContent; w: InviteWords }) {
@@ -113,6 +113,7 @@ function Story({ content, w }: { content: InviteContent; w: InviteWords }) {
 }
 
 function Day({ content, design, w, lang }: { content: InviteContent; design: InviteDesign; w: InviteWords; lang: GuestLanguage }) {
+  if (content.onwards) return null;
   const fromPlan = design.showDayPlan ? content.moments.filter((m) => m.title.trim()) : [];
   const items = fromPlan.length
     ? fromPlan
@@ -151,18 +152,27 @@ function Details({ content, w, lang }: { content: InviteContent; w: InviteWords;
     <Rise className="mx-section">
       <div className="mx-frame">
         {/* eslint-disable-next-line @next/next/no-img-element -- static art */}
-        <img src={`${ART}/frame.webp`} alt="" aria-hidden="true" className="mx-frame-img" loading="lazy" />
+        <img src={`${ART}/frame-gold.webp`} alt="" aria-hidden="true" className="mx-frame-img" loading="lazy" />
         <div className="mx-frame-body">
           <p className="mx-caps mx-soft">{w.joinToCelebrate}</p>
           <h2 className="mx-script mx-script--md">{w.eventDetails}</h2>
           <p className="mx-body">{longDate(content.date, lang)}</p>
           {content.ceremonyTitle && (
             <>
-              <p className="mx-caps">{w.at(content.ceremonyTitle, content.ceremonyTime ? clock(content.ceremonyTime, lang) : "")}</p>
+              {content.onwards && content.ceremonyTime ? (
+                <>
+                  <span className="mx-rule" aria-hidden="true" />
+                  <p className="mx-caps">{content.ceremonyTitle}</p>
+                  <p className="mx-time">{w.onwards(clock(content.ceremonyTime, lang))}</p>
+                  <span className="mx-rule" aria-hidden="true" />
+                </>
+              ) : (
+                <p className="mx-caps">{w.at(content.ceremonyTitle, content.ceremonyTime ? clock(content.ceremonyTime, lang) : "")}</p>
+              )}
               {ceremonyPlace && <p className="mx-script mx-script--sm">{ceremonyPlace}</p>}
             </>
           )}
-          {content.receptionTitle && (
+          {!content.onwards && content.receptionTitle && (
             <>
               <span className="mx-rule" aria-hidden="true" />
               <p className="mx-caps">{w.at(content.receptionTitle, content.receptionTime ? clock(content.receptionTime, lang) : "")}</p>

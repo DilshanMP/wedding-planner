@@ -52,7 +52,7 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
 
   const kicker = si ? w.gettingMarried : w.gettingMarried.toUpperCase();
   const date = si ? longDate(c.date, lang) : longDate(c.date, lang).toUpperCase();
-  const time = c.time ? clock(c.time, lang) : "";
+  const time = c.onwards && c.ceremonyTime ? `${c.ceremonyTitle} · ${w.onwards(clock(c.ceremonyTime, lang))}` : c.time ? clock(c.time, lang) : "";
   const sample = `${kicker} ${c.brideName} ${c.groomName} ${c.inviteMessage} ${date} ${time} ${c.venueName} ${c.address}`;
 
   const [art] = await Promise.all([
@@ -136,7 +136,7 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   spacing(0);
   if (time) {
     y += 48;
-    ctx.font = `600 ${si ? 32 : 30}px ${head}`;
+    fit(time, (s) => `600 ${s}px ${head}`, si ? 32 : 30, 580);
     ctx.fillText(time, CX, y);
   }
   if (c.venueName) {

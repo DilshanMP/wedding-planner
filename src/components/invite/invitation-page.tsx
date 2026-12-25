@@ -202,8 +202,8 @@ export function InvitationPage({ content: raw, design, rsvp, shareUrl, onReplay,
   const ics = () => saveCalendarFile(content);
 
   const ceremony = content.ceremonyTitle && { title: content.ceremonyTitle, time: content.ceremonyTime, venue: content.ceremonyVenue || content.venueName };
-  const reception = content.receptionTitle && { title: content.receptionTitle, time: content.receptionTime, venue: content.receptionVenue || content.venueName };
-  const moments = design.showDayPlan ? content.moments.filter((m) => m.title.trim()) : [];
+  const reception = !content.onwards && content.receptionTitle && { title: content.receptionTitle, time: content.receptionTime, venue: content.receptionVenue || content.venueName };
+  const moments = design.showDayPlan && !content.onwards ? content.moments.filter((m) => m.title.trim()) : [];
 
   return (
     <article className={`ea-page${framed ? " ea-page--framed" : ""}`}>
@@ -228,12 +228,12 @@ export function InvitationPage({ content: raw, design, rsvp, shareUrl, onReplay,
         <div className="ea-panel">
           <p className="ea-over">{w.when}</p>
           <p className="ea-big">{longDate(content.date, lang)}</p>
-          {content.time && <p className="ea-row"><Clock3 aria-hidden="true" />{lang === "si" ? `${clock(content.time, lang)} ${w.from}` : `${w.from} ${clock(content.time)}`}</p>}
+          {!content.onwards && content.time && <p className="ea-row"><Clock3 aria-hidden="true" />{lang === "si" ? `${clock(content.time, lang)} ${w.from}` : `${w.from} ${clock(content.time)}`}</p>}
         </div>
         {ceremony && (
           <div className="ea-panel">
             <p className="ea-over">{ceremony.title}</p>
-            {ceremony.time && <p className="ea-big">{clock(ceremony.time, lang)}</p>}
+            {ceremony.time && <p className="ea-big">{content.onwards ? w.onwards(clock(ceremony.time, lang)) : clock(ceremony.time, lang)}</p>}
             {ceremony.venue && <p className="ea-row"><MapPin aria-hidden="true" />{ceremony.venue}</p>}
           </div>
         )}

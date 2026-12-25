@@ -99,6 +99,9 @@ export function DetailsPanel({ p, change, onRefreshMoments }: { p: InviteProject
           <TextField label="Ceremony" value={c.ceremonyTitle} onChange={(v) => set("ceremonyTitle", v)} />
           <TextField label="Ceremony time" type="time" value={c.ceremonyTime} onChange={(v) => set("ceremonyTime", v)} />
           <TextField label="Ceremony place (if different)" className="sm:col-span-2" value={c.ceremonyVenue} onChange={(v) => set("ceremonyVenue", v)} />
+        </div>
+        <Toggle label="Show only this time, as “onwards” (hides the reception time and day plan)" checked={Boolean(c.onwards)} onChange={(v) => set("onwards", v)} />
+        <div className="grid gap-3 sm:grid-cols-2">
           <TextField label="Reception" value={c.receptionTitle} onChange={(v) => set("receptionTitle", v)} />
           <TextField label="Reception time" type="time" value={c.receptionTime} onChange={(v) => set("receptionTime", v)} />
           <TextField label="Reception place (if different)" className="sm:col-span-2" value={c.receptionVenue} onChange={(v) => set("receptionVenue", v)} />
