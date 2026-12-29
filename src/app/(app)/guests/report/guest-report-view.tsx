@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ClipboardCopy, FileSpreadsheet, Printer, Share2 } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
-import { SIDE_HEADING, guestListText, guestReport, guestReportText, guestsBySide } from "@/lib/domain/guest-report";
+import { type ReportRow, SIDE_HEADING, guestListText, guestReport, guestReportText, guestsBySide } from "@/lib/domain/guest-report";
 import { SIDE_LABEL, partySize } from "@/lib/domain/guests";
 import { formatLongDate } from "@/lib/domain/dates";
 import { RSVP_LABEL } from "@/lib/domain/catalog";
@@ -38,16 +38,16 @@ function Report({ data }: { data: WeddingData }) {
       // One sheet per side.
       ...guestsBySide(r).map((s) => ({
         name: SIDE_HEADING[s.side].replace("'", ""),
-        rows: [["No.", "Guest", "People", "Category", "RSVP"], ...s.guests.map((g, i) => [i + 1, g.name, partySize(g), g.category, RSVP_LABEL[g.rsvp]])],
+        rows: [["No.", "Guest", "People", "Category", "RSVP"], ...s.guests.flatMap((g, i) => [[i + 1, g.name, partySize(g), g.category, RSVP_LABEL[g.rsvp]], ...(r.names.get(g.id) ?? []).map((n) => ["", `   ${n}`, "", "", ""])])],
         widths: [6, 32, 8, 18, 14],
       })),
     ] : [
       {
         name: "By table",
-        rows: [["Table", "Guest", "People", "Side", "Category", "RSVP", "Phone"], ...r.tables.flatMap((t) => t.guests.map((g) => [t.label, g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp], g.phone])), ...r.unseated.map((g) => ["Not seated", g.name, partySize(g), SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp], g.phone])],
-        widths: [16, 32, 8, 10, 18, 14, 16],
+        rows: [["Table", "Guest", "Person", "People", "Side", "Category", "RSVP", "Phone"], ...r.tables.flatMap((t) => t.rows.flatMap((x) => tableRows(t.label, x))), ...r.unseated.flatMap((x) => tableRows("Not seated", x))],
+        widths: [16, 32, 26, 8, 10, 18, 14, 16],
       },
-      { name: "A-Z", rows: [["Guest", "Table", "People"], ...r.alpha.map((a) => [a.guest.name, a.table || "—", partySize(a.guest)])], widths: [32, 16, 8] },
+      { name: "A-Z", rows: [["Guest", "Table", "People"], ...r.find.map((f) => [f.party ? `${f.name} (${f.party})` : f.name, f.table || "—", f.people])], widths: [32, 16, 8] },
     ]);
 
   const copy = async () => {
@@ -107,7 +107,7 @@ function Report({ data }: { data: WeddingData }) {
                   {s.guests.map((g, i) => (
                     <li key={g.id}>
                       <span className="greport-no">{i + 1}</span>
-                      <span className="min-w-0 flex-1 break-words">{g.name}</span>
+                      <span className="min-w-0 flex-1 break-words">{g.name}<People names={r.names.get(g.id) ?? []} /></span>
                       {partySize(g) > 1 && <small>×{partySize(g)}</small>}
                     </li>
                   ))}
@@ -127,14 +127,7 @@ function Report({ data }: { data: WeddingData }) {
                   </div>
                 </div>
                 <ul>
-                  {t.guests.map((g) => (
-                    <li key={g.id}>
-                      <i className={`greport-dot greport-dot--${g.side}`} title={`${SIDE_LABEL[g.side]} side`} aria-label={`${SIDE_LABEL[g.side]} side`} />
-                      <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                      {g.category && <small>{g.category}</small>}
-                      {partySize(g) > 1 && <b>×{partySize(g)}</b>}
-                    </li>
-                  ))}
+                  {t.rows.map((x) => <Row key={x.guest.id} row={x} />)}
                 </ul>
               </section>
             ))}
@@ -144,31 +137,24 @@ function Report({ data }: { data: WeddingData }) {
                   <span className="greport-badge">?</span>
                   <div>
                     <h2>Not seated yet</h2>
-                    <span>{r.unseated.reduce((n, g) => n + partySize(g), 0)} people · <Link href="/tables" className="wos-link no-print">seat them</Link></span>
+                    <span>{r.unseated.reduce((n, x) => n + x.people, 0)} people · <Link href="/tables" className="wos-link no-print">seat them</Link></span>
                   </div>
                 </div>
                 <ul>
-                  {r.unseated.map((g) => (
-                    <li key={g.id}>
-                      <i className={`greport-dot greport-dot--${g.side}`} aria-label={`${SIDE_LABEL[g.side]} side`} />
-                      <span className="min-w-0 flex-1 truncate">{g.name}</span>
-                      {g.category && <small>{g.category}</small>}
-                      {partySize(g) > 1 && <b>×{partySize(g)}</b>}
-                    </li>
-                  ))}
+                  {r.unseated.map((x) => <Row key={x.guest.id} row={x} />)}
                 </ul>
               </section>
             )}
           </div>
         ) : (
           <ol className="greport-alpha">
-            {r.alpha.map(({ guest, table }, i) => {
-              const letter = guest.name[0]?.toUpperCase() ?? "";
-              const first = i === 0 || r.alpha[i - 1].guest.name[0]?.toUpperCase() !== letter;
+            {r.find.map((f, i) => {
+              const letter = f.name[0]?.toUpperCase() ?? "";
+              const first = i === 0 || r.find[i - 1].name[0]?.toUpperCase() !== letter;
               return (
-                <li key={guest.id} className={cx(first && "has-letter")} data-letter={letter}>
-                  <span className="min-w-0 flex-1 truncate">{guest.name}{partySize(guest) > 1 && <small> ×{partySize(guest)}</small>}</span>
-                  <span className={cx("greport-pill", !table && "is-empty")}>{table || "—"}</span>
+                <li key={f.key} className={cx(first && "has-letter")} data-letter={letter}>
+                  <span className="min-w-0 flex-1 truncate">{f.name}{f.people > 1 && <small> ×{f.people}</small>}{f.party && <small> · {f.party}</small>}</span>
+                  <span className={cx("greport-pill", !f.table && "is-empty")}>{f.table || "—"}</span>
                 </li>
               );
             })}
@@ -181,5 +167,28 @@ function Report({ data }: { data: WeddingData }) {
         </footer>
       </article>
     </div>
+  );
+}
+
+/** Excel: a row per person once a party has names, else one row for the party. */
+function tableRows(table: string, { guest: g, people, names }: ReportRow) {
+  const rest = [SIDE_LABEL[g.side], g.category, RSVP_LABEL[g.rsvp], g.phone];
+  return names.length ? names.map((n) => [table, g.name, n, 1, ...rest]) : [[table, g.name, "", people, ...rest]];
+}
+
+function People({ names }: { names: string[] }) {
+  if (!names.length) return null;
+  return <span className="block text-[12px] leading-[18px] font-normal whitespace-normal text-ink-muted">{names.join(" · ")}</span>;
+}
+
+function Row({ row: { guest: g, people, names } }: { row: ReportRow }) {
+  const all = partySize(g);
+  return (
+    <li>
+      <i className={`greport-dot greport-dot--${g.side}`} title={`${SIDE_LABEL[g.side]} side`} aria-label={`${SIDE_LABEL[g.side]} side`} />
+      <span className="min-w-0 flex-1 break-words">{g.name}<People names={names} /></span>
+      {g.category && <small>{g.category}</small>}
+      {people < all ? <b>{people} of {all}</b> : people > 1 && <b>×{people}</b>}
+    </li>
   );
 }

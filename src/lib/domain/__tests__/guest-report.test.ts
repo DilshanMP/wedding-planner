@@ -12,7 +12,7 @@ describe("guest report", () => {
     data.planner.seating.tables = [{ id: "t2", label: "Table 2", x: 0, y: 0, seats: 10, shape: "round", guestIds: [a.id, b.id] }];
     const r = guestReport(data);
     expect(r.tables.map((t) => t.label)).toEqual(["Table 2", "Table 10"]);
-    expect(r.tables[1].guests[0].id).toBe(c.id);
+    expect(r.tables[1].rows[0].guest.id).toBe(c.id);
     expect(r.unseated.length).toBe(data.guests.length - 3);
     expect(r.alpha.find((x) => x.guest.id === a.id)?.table).toBe("Table 2");
     expect(guestReportText(r, data.wedding)).toContain("TABLE 2");

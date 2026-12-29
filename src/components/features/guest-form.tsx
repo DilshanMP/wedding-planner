@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { usePlanner } from "@/lib/hooks/use-planner";
+import { fillNames, parseNames } from "@/lib/domain/seating";
 import { useStore, useWeddingData } from "@/lib/store/provider";
 import { guestCategories } from "@/lib/domain/guests";
 import { INVITATION_LABEL, MEAL_LABEL, PARTY_LABEL, RELATION_LABEL, RSVP_LABEL } from "@/lib/domain/catalog";
@@ -35,18 +37,25 @@ function Inner({ open, guest, onClose }: { open: boolean; guest?: Guest; onClose
     const { id, createdAt, updatedAt, rsvpToken, ...rest } = guest;
     return rest;
   });
+  const [, setSeating] = usePlanner("seating");
+  const [names, setNames] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setDraft((d) => ({ ...d, [k]: v }));
 
   const save = (another = false) => {
-    const res = guestSchema.safeParse(draft);
+    // More names than people: the names win.
+    const people = guest || draft.adults + draft.children < 2 ? [] : parseNames(names);
+    const res = guestSchema.safeParse({ ...draft, adults: draft.adults + Math.max(0, people.length - draft.adults - draft.children) });
     if (!res.success) return setErrors(fieldErrors(res.error));
     const now = nowISO();
-    store.upsert("guests", { ...(guest ?? { id: newId(), createdAt: now, rsvpToken: newId() }), ...res.data, updatedAt: now } as Guest);
+    const saved = { ...(guest ?? { id: newId(), createdAt: now, rsvpToken: newId() }), ...res.data, updatedAt: now } as Guest;
+    store.upsert("guests", saved);
+    if (people.length) setSeating((p) => fillNames(p, saved, people).plan);
     toast(guest ? "Guest updated." : `${res.data.name} added.`);
     if (another) {
       setDraft({ ...blank, side: draft.side, relation: draft.relation });
+      setNames("");
       setErrors({});
     } else onClose();
   };
@@ -77,6 +86,7 @@ function Inner({ open, guest, onClose }: { open: boolean; guest?: Guest; onClose
           <SelectField<PartyType> label="Party" value={draft.partyType} onChange={(v) => setDraft((d) => ({ ...d, partyType: v, adults: PARTY_DEFAULTS[v][0], children: PARTY_DEFAULTS[v][1] }))} options={(Object.keys(PARTY_LABEL) as PartyType[]).map((p) => ({ value: p, label: PARTY_LABEL[p] }))} />
           <NumberField label="Adults" value={draft.adults} onChange={(v) => set("adults", v ?? 0)} error={errors.adults} max={100} />
           <NumberField label="Children" value={draft.children} onChange={(v) => set("children", v ?? 0)} max={100} />
+          {!guest && size > 1 && <TextArea className="full" label="Who are they? (optional, one name per line)" value={names} onChange={setNames} rows={3} placeholder={"Kasun\nNimali"} />}
           <TextField label="Phone" type="tel" value={draft.phone} onChange={(v) => set("phone", v)} placeholder="077 123 4567" />
           <TextField label="Email" type="email" value={draft.email} onChange={(v) => set("email", v)} error={errors.email} />
           <SelectField<InvitationStatus> label="Invitation" value={draft.invitation} onChange={(v) => set("invitation", v)} options={INVITATION_STATUSES.map((s) => ({ value: s, label: INVITATION_LABEL[s] }))} />

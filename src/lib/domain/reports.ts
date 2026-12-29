@@ -12,6 +12,7 @@ import {
   JOURNEY_STAGES,
 } from "./catalog";
 import { formatDate, formatLongDate } from "./dates";
+import { tablesLabel } from "./seating";
 import { GUEST_GROUP_LABEL, guestGroup, guestMetrics, partySize, type GuestGroupId } from "./guests";
 import { formatLKR } from "./money";
 import { computeJourney, computeReadiness } from "./readiness";
@@ -131,7 +132,7 @@ export function buildReport(id: ReportId, data: WeddingData, today: ISODate): Re
             columns: [{ label: "Guest" }, { label: "Side" }, { label: "Category" }, { label: "Group" }, { label: "People", align: "right" }, { label: "Invitation" }, { label: "RSVP" }, { label: "Meal" }, { label: "Table" }, { label: "Phone" }],
             rows: [...data.guests]
               .sort((a, b) => a.name.localeCompare(b.name))
-              .map((g) => [g.name, g.side === "both" ? "Both" : g.side === "bride" ? "Bride" : "Groom", g.category, GUEST_GROUP_LABEL[guestGroup(g)], partySize(g), INVITATION_LABEL[g.invitation], RSVP_LABEL[g.rsvp], MEAL_LABEL[g.meal], g.table, g.phone]),
+              .map((g) => [g.name, g.side === "both" ? "Both" : g.side === "bride" ? "Bride" : "Groom", g.category, GUEST_GROUP_LABEL[guestGroup(g)], partySize(g), INVITATION_LABEL[g.invitation], RSVP_LABEL[g.rsvp], MEAL_LABEL[g.meal], tablesLabel(data.planner.seating, g), g.phone]),
           },
         ],
       };

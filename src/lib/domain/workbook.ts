@@ -4,10 +4,11 @@ import {
 } from "./catalog";
 import { expectedCost, paidForItem } from "./budget";
 import { SIDE_LABEL } from "./guests";
+import { parseRef, personLabel, refSize, tablesLabel } from "./seating";
 import { SCENE_LABEL } from "./scenes";
 import { budgetItemSchema, guestSchema, paymentSchema, taskSchema, timelineEventSchema, vendorSchema } from "./schemas";
 import type { MenuPlan, SeatingPlan } from "./planner";
-import type { CollectionItem, CollectionKey, ID, Person, Wedding, WeddingData } from "./types";
+import type { CollectionItem, CollectionKey, Guest, ID, Person, Wedding, WeddingData } from "./types";
 
 /**
  * The whole plan as one Excel workbook, and back again.
@@ -114,7 +115,7 @@ interface Col<T> {
 
 type Rec = Record<string, unknown>;
 
-const shownTable = (g: { id: ID; table: string }, c: Ctx) => c.data.planner.seating.tables.find((t) => t.guestIds.includes(g.id))?.label ?? g.table;
+const shownTable = (g: Guest, c: Ctx) => tablesLabel(c.data.planner.seating, g);
 
 const budgetLabels = Object.fromEntries(BUDGET_CATEGORIES.map((c) => [c.id, c.label])) as Record<string, string>;
 const taskLabels = Object.fromEntries(TASK_CATEGORIES.map((c) => [c.id, c.label])) as Record<string, string>;
@@ -285,7 +286,12 @@ export function exportWorkbook(data: WeddingData, today: string): SheetData[] {
   sheets.push({
     name: "Seating",
     widths: [14, 30, 8, 10],
-    rows: [["Table", "Guest", "People", "Guest ID"], ...data.planner.seating.tables.flatMap((t) => t.guestIds.map((id) => [t.label, byId.get(id)?.name ?? "", (byId.get(id)?.adults ?? 0) + (byId.get(id)?.children ?? 0), id]))],
+    rows: [["Table", "Guest", "People", "Guest ID"], ...data.planner.seating.tables.flatMap((t) => t.guestIds.map((ref) => {
+      // A party split between tables has a row for each person.
+      const { guestId, index } = parseRef(ref);
+      const g = byId.get(guestId);
+      return [t.label, !g ? "" : index === null ? g.name : personLabel(data.planner.seating, g, index), refSize(ref, g), ref];
+    }))],
   });
   const menu = data.planner.menu;
   sheets.push({
@@ -468,7 +474,7 @@ export function planImport(data: WeddingData, sheets: { name: string; rows: Cell
       const label = str(row[tCol]);
       if (!label) return;
       const gid = str(row[idCol]) || guestByName(str(row[nameCol])) || "";
-      if (!gid || !guestIds.has(gid)) {
+      if (!gid || !guestIds.has(parseRef(gid).guestId)) {
         issues.push({ sheet: "Seating", row: i + 2, message: `Guest "${str(row[nameCol]) || gid}" isn't on your guest list.` });
         return;
       }
@@ -479,10 +485,13 @@ export function planImport(data: WeddingData, sheets: { name: string; rows: Cell
       wanted.set(label.toLowerCase(), [...(wanted.get(label.toLowerCase()) ?? []), gid]);
     });
     const moved = new Set([...wanted.values()].flat());
+    const movedParties = new Set([...moved].map((id) => parseRef(id).guestId));
+    // A whole party and its own people can't both hold seats.
+    const stays = (id: ID) => !moved.has(id) && !moved.has(parseRef(id).guestId) && !(parseRef(id).index === null && movedParties.has(id));
     let changed = false;
     plan.tables = plan.tables.map((t) => {
       const want = wanted.get(t.label.toLowerCase());
-      const next = want ? [...new Set(want)] : t.guestIds.filter((id) => !moved.has(id));
+      const next = want ? [...new Set(want)] : t.guestIds.filter(stays);
       if (next.join() !== t.guestIds.join()) changed = true;
       return { ...t, guestIds: next };
     });
