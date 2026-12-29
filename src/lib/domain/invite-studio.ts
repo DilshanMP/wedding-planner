@@ -34,7 +34,7 @@ export const ANIMATION_PRESETS = ["gentle", "cinematic", "swift", "royal"] as co
 export type AnimationPreset = (typeof ANIMATION_PRESETS)[number];
 export const AMBIENCES = ["petals", "sparkles", "golddust", "leaves", "none"] as const;
 export type Ambience = (typeof AMBIENCES)[number];
-export const MUSIC = ["music-box", "piano", "none"] as const;
+export const MUSIC = ["evening", "music-box", "piano", "none"] as const;
 export type Music = (typeof MUSIC)[number];
 export const PHOTO_PLACEMENTS = ["card", "reveal", "both", "none"] as const;
 export type PhotoPlacement = (typeof PHOTO_PLACEMENTS)[number];
@@ -86,7 +86,7 @@ export const ADDRESS_TEXT: Record<AddressKind, { en: string; si: string }> = {
 };
 export type GuestLanguage = "en" | "si";
 /** Sinhala versions of the couple's own wording, shown when a guest picks සිංහල. */
-export interface SinhalaText { inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; closing: string }
+export interface SinhalaText { brideName: string; groomName: string; inviteMessage: string; ceremonyTitle: string; receptionTitle: string; dressCode: string; closing: string }
 
 export interface InviteDesign {
   templateId: string;
@@ -113,6 +113,10 @@ export interface InviteDesign {
   /** Language guests see first; they can switch. */
   language: GuestLanguage;
   photo: { src: string | null; x: number; y: number; zoom: number; placement: PhotoPlacement };
+  /** Garden gate: the couple's own picture in place of the carved couple. Kept with their invitation only. */
+  couplePicture?: string | null;
+  /** The music was picked (or set by the current template), so older defaults may not replace it. */
+  musicSet?: boolean;
 }
 
 export interface InviteContent {
@@ -134,6 +138,8 @@ export interface InviteContent {
   receptionTitle: string;
   receptionTime: string;
   receptionVenue: string;
+  /** Show only the ceremony time, as "5:00 PM onwards": no reception time or day plan. */
+  onwards?: boolean;
   venueName: string;
   address: string;
   mapsUrl: string;
@@ -196,12 +202,18 @@ export const BRAND = {
   gold: "#C6A15B",
 } as const;
 
+/** The house palette: ivory paper, champagne plaster, dusty-pink silk, gold accents. */
+export const IVORY_CHAMPAGNE_PINK: DesignColors = {
+  background: BRAND.ivory, envelope: "#F3E6CF", liner: BRAND.champagne, card: "#FFFDF8", ink: "#4A2F35",
+  accent: "#A9823F", seal: "#B9787F", floralA: BRAND.dustyPink, floralB: BRAND.champagne,
+};
+
 export interface InviteTemplate {
   id: string;
   name: string;
   tagline: string;
   mood: string[];
-  design: Omit<InviteDesign, "templateId" | "photo" | "openingText" | "closingMessage" | "showCountdown" | "showDayPlan" | "addressing" | "opening" | "publicAddress" | "language" | "music"> & { music: Music; opening?: Opening };
+  design: Omit<InviteDesign, "templateId" | "photo" | "openingText" | "closingMessage" | "showCountdown" | "showDayPlan" | "addressing" | "opening" | "publicAddress" | "language" | "music" | "couplePicture" | "musicSet"> & { music: Music; opening?: Opening };
   /** Static (no ambience, quick reveal) or animated by default. */
   animated: boolean;
 }
@@ -216,7 +228,7 @@ export const TEMPLATES: InviteTemplate[] = [
     mood: ["Cinematic", "Romantic", "New"],
     animated: true,
     design: {
-      colors: { background: "#F6F1EC", envelope: "#EEE5DB", liner: "#E9DCD6", card: "#FFFDFA", ink: "#3E3438", accent: "#B48C46", seal: "#B9787F", floralA: "#EBD9D7", floralB: "#E3D7C3" },
+      colors: { ...IVORY_CHAMPAGNE_PINK },
       envelope: { flap: "pointed", texture: "smooth", liner: "florals" },
       seal: { style: "none", text: "" },
       card: { layout: "arch", shape: "arch", ornament: "thin" },
@@ -225,7 +237,7 @@ export const TEMPLATES: InviteTemplate[] = [
       scale: { names: 1, body: 1 },
       animation: { preset: "cinematic", speed: 1 },
       ambience: "sparkles",
-      music: "piano",
+      music: "evening",
       opening: "gate",
     },
   }),
@@ -432,6 +444,8 @@ export function designFromTemplate(templateId: string, keep?: Partial<InviteDesi
     opening: tpl.design.opening ?? "envelope",
     publicAddress: keep?.publicAddress ?? "none",
     language: keep?.language ?? "en",
+    couplePicture: keep?.couplePicture ?? null,
+    musicSet: true,
     photo: keep?.photo ?? { src: null, x: 50, y: 50, zoom: 1, placement: "none" },
   };
 }
@@ -450,7 +464,7 @@ export function contentFromWedding(w: Pick<Wedding, "brideName" | "groomName" | 
     date: w.weddingDate,
     time: moments.map((m) => m.time).sort()[0] ?? "17:00",
     ceremonyTitle: "Poruwa ceremony",
-    ceremonyTime: moments.find((m) => /poruwa/i.test(m.title))?.time ?? "17:30",
+    ceremonyTime: moments.find((m) => /poruwa/i.test(m.title))?.time ?? "17:00",
     ceremonyVenue: "",
     receptionTitle: "Reception & dinner",
     receptionTime: "19:00",
@@ -464,7 +478,7 @@ export function contentFromWedding(w: Pick<Wedding, "brideName" | "groomName" | 
     maxParty: 2,
     moments,
     story: [],
-    si: { inviteMessage: "", ceremonyTitle: "පෝරුව චාරිත්‍රය", receptionTitle: "මංගල සාදය", dressCode: "", closing: "" },
+    si: { brideName: "", groomName: "", inviteMessage: "", ceremonyTitle: "පෝරුවේ චාරිත්‍රය", receptionTitle: "මංගල සාදය", dressCode: "", closing: "" },
   };
 }
 
@@ -491,18 +505,26 @@ export function applyTemplate(project: InviteProject, templateId: string): Invit
   return { ...project, design };
 }
 
+/** Garden-gate invitations saved before the evening piece existed carried the old default; play the evening piece there too. */
+export function musicOf(design: Pick<InviteDesign, "music" | "musicSet" | "opening">): Music {
+  return design.opening === "gate" && !design.musicSet && design.music !== "none" ? "evening" : design.music;
+}
+
 /** Old saves may miss newer fields; fill them so rendering never breaks. */
 export function normalizeProject(p: Partial<InviteProject> & { id: ID }, now: string): InviteProject {
   const base = designFromTemplate(p.design?.templateId ?? "ivory-champagne");
   const d = (p.design ?? {}) as Partial<InviteDesign>;
   const c = contentFromWedding({ brideName: "", groomName: "", weddingDate: now.slice(0, 10), venue: "", location: "" });
+  // Garden-gate invitations show one time ("5:00 PM onwards") unless the couple turned that off.
+  const onwards = p.content?.onwards ?? (d.opening ?? base.opening) === "gate";
   return {
     id: p.id,
     name: p.name ?? "Our invitation",
-    content: { ...c, ...(p.content ?? {}), si: { ...c.si, ...(p.content?.si ?? {}) } },
+    content: { ...c, ...(p.content ?? {}), onwards, si: { ...c.si, ...(p.content?.si ?? {}) } },
     design: {
       ...base,
       ...d,
+      ...(p.design ? { music: musicOf({ ...base, ...d, musicSet: d.musicSet }), musicSet: true } : {}),
       colors: { ...base.colors, ...(d.colors ?? {}) },
       envelope: { ...base.envelope, ...(d.envelope ?? {}) },
       seal: { ...base.seal, ...(d.seal ?? {}) },
@@ -570,6 +592,8 @@ export function matchColors(primary: string, mood: "light" | "dark" = "light"): 
  * ([0] main, [1] second, [2] light, [3] accent/gold).
  */
 export function paletteFromTheme(theme: string[]): DesignColors {
+  // "Ivory, champagne & dusty pink" (the default look) has its own hand-tuned palette.
+  if (theme.slice(0, 4).join().toLowerCase() === "#b9787f,#dcc6a2,#fbf7f0,#a8875a") return { ...IVORY_CHAMPAGNE_PINK };
   const pick = (i: number, fallback: string) => (theme[i] && parseHex(theme[i]) ? theme[i] : fallback);
   const main = pick(0, BRAND.dustyPink);
   const second = pick(1, BRAND.champagne);
@@ -649,12 +673,40 @@ export function hasUnpublishedChanges(project: InviteProject): boolean {
   return Boolean(project.publishedAt && project.updatedAt > project.publishedAt);
 }
 
-export function inviteLink(origin: string, slug: string): string {
-  return `${origin}/i/${slug}`;
+/** `?to=both&lang=si`: who a link greets and the language it (and its picture in the chat) opens in. */
+export function linkQuery(to: AddressKind | "none" | null, lang?: GuestLanguage | null): string {
+  const parts = [to && to !== "none" ? `to=${to}` : "", lang ? `lang=${lang}` : ""].filter(Boolean);
+  return parts.length ? `?${parts.join("&")}` : "";
 }
 
-export function shareMessage(content: InviteContent, link: string): string {
-  return `💌 ${content.brideName} & ${content.groomName} are getting married!\n\nTap to open our invitation (sound on 🎶):\n${link}`;
+/** The shared link; `to` and `lang` pick the greeting and the language, on the doors and on the picture chats show. */
+export function inviteLink(origin: string, slug: string, to: AddressKind | "none" = "none", lang?: GuestLanguage): string {
+  return `${origin}/i/${slug}${linkQuery(to, lang)}`;
+}
+
+/** The language a link asks for; links sent before there was a choice don't say. */
+export function linkLanguage(value: unknown): GuestLanguage | null {
+  return value === "si" || value === "en" ? value : null;
+}
+
+/** The same link, opening in another language. */
+export function withLanguage(link: string, lang: GuestLanguage): string {
+  const url = new URL(link);
+  url.searchParams.set("lang", lang);
+  return url.toString();
+}
+
+/** The picture chats show for a link: a gilded card with "an invitation" and who it is for, in one language. */
+export function linkPicture(to: AddressKind | "none" | null, lang: GuestLanguage = "si"): string {
+  return `/everafter/gate/card-${lang}-${to ?? "none"}.jpg`;
+}
+
+/** The words sent with a link. They don't say whose invitation it is or for what: that is for the doors to reveal. */
+export function shareMessage(link: string, to: AddressKind | "none" | null = null, lang: GuestLanguage = "en"): string {
+  const who = to && to !== "none" ? ADDRESS_TEXT[to][lang] : null;
+  return lang === "si"
+    ? `💌 ${who ? `${who} ` : ""}ආරාධනාවයි\n\nවිවෘත කරන්න මෙතන ස්පර්ශ කරන්න 👇\n${link}`
+    : `💌 An invitation${who ? ` for ${who}` : ""}\n\nTap here to open it 👇\n${link}`;
 }
 
 /** Validate a guest's reply before it's sent (the server checks again). */

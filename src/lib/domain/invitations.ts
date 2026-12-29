@@ -1,5 +1,6 @@
-import { addressFor, addressKind } from "./invite-studio";
+import { addressFor, addressKind, linkQuery, shareMessage } from "./invite-studio";
 import { formatLongDate } from "./dates";
+import type { GuestLanguage } from "./invite-studio";
 import type { Guest, Wedding } from "./types";
 
 /**
@@ -21,22 +22,28 @@ export function rsvpUrl(origin: string, guest: Guest): string {
 
 /** The animated invitation (which includes the RSVP). */
 /** The guest's personal link; `to` tells the invitation how to greet them (You / You Both / You & Your Family). */
-export function inviteUrl(origin: string, guest: Guest): string {
-  return `${origin}/invite/${guest.rsvpToken}?to=${addressKind(guest)}`;
+export function inviteUrl(origin: string, guest: Guest, lang?: GuestLanguage): string {
+  return `${origin}/invite/${guest.rsvpToken}${linkQuery(addressKind(guest), lang)}`;
 }
 
-export function invitationMessage(wedding: Wedding, guest: Guest, link: string | null): string {
+/** With a link the message keeps the surprise for the invitation itself; without one it carries the details. */
+export function invitationMessage(wedding: Wedding, guest: Guest, link: string | null, lang: GuestLanguage = "en"): string {
+  if (link) return `${lang === "si" ? "ආයුබෝවන්" : "Ayubowan"} ${guest.name} 🙏\n\n${shareMessage(link, addressKind(guest), lang)}`;
   const place = [wedding.venue, wedding.location].filter(Boolean).join(", ");
   const lines = [
     `Ayubowan ${guest.name} 🙏`,
     "",
     `${wedding.brideName} & ${wedding.groomName} warmly invite ${addressFor(guest).toLowerCase().replace("&", "and")} to celebrate our wedding on ${formatLongDate(wedding.weddingDate)}${place ? ` at ${place}` : ""}.`,
   ];
-  if (link) lines.push("", `💌 Open your invitation (turn the sound on!) and let us know if you can join us:`, link);
   return lines.join("\n");
 }
 
 export function whatsAppLink(guest: Guest, message: string): string | null {
   const number = toWhatsAppNumber(guest.phone);
   return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
+}
+
+/** Without a number (a WhatsApp group, say), WhatsApp asks which chat to send to. */
+export function whatsAppChatLink(guest: Guest, message: string): string {
+  return whatsAppLink(guest, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}`;
 }

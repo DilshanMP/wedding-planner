@@ -180,7 +180,7 @@ export interface SeatTable {
   shape: "round" | "long" | "square";
   /** Degrees clockwise (long tables). */
   rotation?: number;
-  /** Guest parties seated here. */
+  /** Who sits here: a guest id (the whole party), or one entry per person — see seating.ts. */
   guestIds: ID[];
 }
 
@@ -194,6 +194,8 @@ export interface SeatingPlan {
   /** An open-air area beyond the far wall (garden, lake deck) in metres; 0 = none. */
   outdoorDepth?: number;
   outdoorLabel?: string;
+  /** Names of the people in each party, by guest id. */
+  people?: Record<ID, string[]>;
 }
 
 export const FIXTURE_LABEL: Record<FixtureKind, string> = {
@@ -302,7 +304,7 @@ export interface StationeryPlan {
   invite: InviteSettings;
 }
 
-export type InviteMusic = "music-box" | "piano" | "none";
+export type InviteMusic = "evening" | "music-box" | "piano" | "none";
 export type InviteEffect = "petals" | "sparkles" | "both";
 
 export interface InviteSettings {

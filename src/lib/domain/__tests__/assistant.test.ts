@@ -50,8 +50,11 @@ describe("WhatsApp invitations", () => {
   it("builds a message with the RSVP link when online RSVP is on", () => {
     const g = data.guests[0];
     const msg = invitationMessage(data.wedding, g, "https://example.com/rsvp/abc");
-    expect(msg).toContain("Nethmi & Kasun");
-    expect(msg).toContain("Saturday, 12 June 2027");
+    // The link keeps the surprise: whose wedding and when is behind the doors.
+    expect(msg).not.toMatch(/Nethmi|Kasun|2027|wedding/i);
+    const plain = invitationMessage(data.wedding, g, null);
+    expect(plain).toContain("Nethmi & Kasun");
+    expect(plain).toContain("Saturday, 12 June 2027");
     expect(msg).toContain("https://example.com/rsvp/abc");
     expect(whatsAppLink({ ...g, phone: "077 123 4567" }, msg)).toMatch(/^https:\/\/wa\.me\/94771234567\?text=/);
   });

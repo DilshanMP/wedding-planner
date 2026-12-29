@@ -5,13 +5,18 @@ import type { InviteContent } from "./invite-studio";
 
 const valid = (t: string) => /^\d{2}:\d{2}$/.test(t);
 
-export function startInstant(c: Pick<InviteContent, "date" | "time" | "ceremonyTime">): Date {
-  const t = [c.time, c.ceremonyTime].filter(valid).sort()[0] ?? "17:00";
+export function startInstant(c: Pick<InviteContent, "date" | "time" | "ceremonyTime" | "onwards">): Date {
+  const t = (c.onwards && valid(c.ceremonyTime) ? [c.ceremonyTime] : [c.time, c.ceremonyTime]).filter(valid).sort()[0] ?? "17:00";
   return weddingInstant(c.date, t);
 }
 
 function endInstant(c: InviteContent): Date {
   const start = startInstant(c);
+  // "Onwards" celebrations run until midnight.
+  if (c.onwards) {
+    const midnight = new Date(weddingInstant(c.date, "00:00").getTime() + 24 * 3600_000);
+    if (midnight > start) return midnight;
+  }
   return new Date(start.getTime() + 6 * 3600_000);
 }
 
@@ -21,7 +26,7 @@ export const placeOf = (c: Pick<InviteContent, "venueName" | "address">) => [c.v
 
 export function calendarFile(c: InviteContent, uid: string): string {
   const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1");
-  const details = [c.ceremonyTitle && `${c.ceremonyTitle}${c.ceremonyTime ? ` · ${c.ceremonyTime}` : ""}`, c.receptionTitle && `${c.receptionTitle}${c.receptionTime ? ` · ${c.receptionTime}` : ""}`, c.dressCode && `Dress code: ${c.dressCode}`]
+  const details = [c.ceremonyTitle && `${c.ceremonyTitle}${c.ceremonyTime ? ` · ${c.ceremonyTime}${c.onwards ? " onwards" : ""}` : ""}`, !c.onwards && c.receptionTitle && `${c.receptionTitle}${c.receptionTime ? ` · ${c.receptionTime}` : ""}`, c.dressCode && `Dress code: ${c.dressCode}`]
     .filter(Boolean).join("\n");
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//EverAfter Studio//Invitation//EN", "CALSCALE:GREGORIAN", "BEGIN:VEVENT",

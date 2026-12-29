@@ -6,7 +6,7 @@ import { CalendarPlus, Check, Clock3, Copy, MapPin, MessageCircle, Phone, Rotate
 import { countdown } from "@/lib/domain/digital-invite";
 import { formatDate } from "@/lib/domain/dates";
 import { calendarFile, googleCalendarUrl, mapLink, placeOf, startInstant } from "@/lib/domain/invite-links";
-import { checkRsvp, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
+import { checkRsvp, shareMessage, withLanguage, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
 import { clock, localise, longDate, words } from "@/lib/domain/invite-i18n";
 import type { GuestReply } from "@/lib/data/published";
 import { celebrate } from "@/lib/confetti";
@@ -157,12 +157,14 @@ export function ActionBar({ content, shareUrl, onRsvp, lang }: { content: Invite
   const w = words(lang);
   const [copied, setCopied] = useState(false);
   const map = mapLink(content);
+  // Passed on in the language it is being read in.
+  const onward = lang && shareUrl ? withLanguage(shareUrl, lang) : shareUrl;
   const share = async () => {
     const text = `${content.brideName} & ${content.groomName} — wedding invitation`;
     try {
-      if (navigator.share) await navigator.share({ title: text, text, url: shareUrl });
+      if (navigator.share) await navigator.share({ title: text, text, url: onward });
       else {
-        await navigator.clipboard.writeText(shareUrl);
+        await navigator.clipboard.writeText(onward);
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
       }
@@ -176,7 +178,7 @@ export function ActionBar({ content, shareUrl, onRsvp, lang }: { content: Invite
       {map && <a href={map} target="_blank" rel="noopener noreferrer"><MapPin aria-hidden="true" />{w.barLocation}</a>}
       <a href={googleCalendarUrl(content)} target="_blank" rel="noopener noreferrer"><CalendarPlus aria-hidden="true" />{w.barCalendar}</a>
       <button type="button" onClick={() => void share()}>{copied ? <><Copy aria-hidden="true" />{w.barCopied}</> : <><Share2 aria-hidden="true" />{w.barShare}</>}</button>
-      <a href={`https://wa.me/?text=${encodeURIComponent(`${content.brideName} & ${content.groomName}'s wedding invitation 💌 ${shareUrl}`)}`} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp"><MessageCircle aria-hidden="true" />WhatsApp</a>
+      <a href={`https://wa.me/?text=${encodeURIComponent(shareMessage(onward, null, lang))}`} target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp"><MessageCircle aria-hidden="true" />WhatsApp</a>
     </nav>
   );
 }
@@ -202,8 +204,8 @@ export function InvitationPage({ content: raw, design, rsvp, shareUrl, onReplay,
   const ics = () => saveCalendarFile(content);
 
   const ceremony = content.ceremonyTitle && { title: content.ceremonyTitle, time: content.ceremonyTime, venue: content.ceremonyVenue || content.venueName };
-  const reception = content.receptionTitle && { title: content.receptionTitle, time: content.receptionTime, venue: content.receptionVenue || content.venueName };
-  const moments = design.showDayPlan ? content.moments.filter((m) => m.title.trim()) : [];
+  const reception = !content.onwards && content.receptionTitle && { title: content.receptionTitle, time: content.receptionTime, venue: content.receptionVenue || content.venueName };
+  const moments = design.showDayPlan && !content.onwards ? content.moments.filter((m) => m.title.trim()) : [];
 
   return (
     <article className={`ea-page${framed ? " ea-page--framed" : ""}`}>
@@ -228,12 +230,12 @@ export function InvitationPage({ content: raw, design, rsvp, shareUrl, onReplay,
         <div className="ea-panel">
           <p className="ea-over">{w.when}</p>
           <p className="ea-big">{longDate(content.date, lang)}</p>
-          {content.time && <p className="ea-row"><Clock3 aria-hidden="true" />{lang === "si" ? `${clock(content.time, lang)} ${w.from}` : `${w.from} ${clock(content.time)}`}</p>}
+          {!content.onwards && content.time && <p className="ea-row"><Clock3 aria-hidden="true" />{lang === "si" ? `${clock(content.time, lang)} ${w.from}` : `${w.from} ${clock(content.time)}`}</p>}
         </div>
         {ceremony && (
           <div className="ea-panel">
             <p className="ea-over">{ceremony.title}</p>
-            {ceremony.time && <p className="ea-big">{clock(ceremony.time, lang)}</p>}
+            {ceremony.time && <p className="ea-big">{content.onwards ? w.onwards(clock(ceremony.time, lang)) : clock(ceremony.time, lang)}</p>}
             {ceremony.venue && <p className="ea-row"><MapPin aria-hidden="true" />{ceremony.venue}</p>}
           </div>
         )}

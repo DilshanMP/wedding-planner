@@ -1,5 +1,6 @@
 import { FONTS, type GuestLanguage, type InviteContent, type InviteDesign } from "@/lib/domain/invite-studio";
-import { clock, localise, longDate, words } from "@/lib/domain/invite-i18n";
+import { clock, coupleNames, localise, longDate, words } from "@/lib/domain/invite-i18n";
+import { SI_DISPLAY, SI_TEXT } from "@/lib/domain/sinhala-text";
 import { mix } from "@/lib/theme-colors";
 
 /**
@@ -9,7 +10,6 @@ import { mix } from "@/lib/theme-colors";
 const W = 1080;
 const H = 1446; // the frame art is 896 × 1200
 const CX = W / 2;
-const SI_HEAD = "'Abhaya Libre', 'Noto Serif Sinhala', serif";
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -44,21 +44,23 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const w = words(lang);
   const { content: c } = localise(content, "", lang);
   const si = lang === "si";
-  const script = FONTS[design.fonts.names].family;
-  const head = si ? SI_HEAD : FONTS[design.fonts.headings].family;
-  const body = si ? SI_HEAD : FONTS[design.fonts.body].family;
+  const [first, second] = coupleNames(c, lang);
+  const latinScript = FONTS[design.fonts.names].family;
+  const script = si ? SI_DISPLAY : latinScript;
+  const head = si ? SI_TEXT : FONTS[design.fonts.headings].family;
+  const body = si ? SI_TEXT : FONTS[design.fonts.body].family;
   const ink = mix(design.colors.ink, "#000000", 0.25);
   const accent = design.colors.accent;
 
   const kicker = si ? w.gettingMarried : w.gettingMarried.toUpperCase();
   const date = si ? longDate(c.date, lang) : longDate(c.date, lang).toUpperCase();
-  const time = c.time ? clock(c.time, lang) : "";
+  const time = c.onwards && c.ceremonyTime ? `${c.ceremonyTitle} · ${w.onwards(clock(c.ceremonyTime, lang))}` : c.time ? clock(c.time, lang) : "";
   const sample = `${kicker} ${c.brideName} ${c.groomName} ${c.inviteMessage} ${date} ${time} ${c.venueName} ${c.address}`;
 
   const [art] = await Promise.all([
-    loadImage("/everafter/gate/frame.webp"),
+    loadImage("/everafter/gate/frame-gold.webp"),
     // Fetch just the font files this text needs (Sinhala fonts load by character range).
-    ...[`64px ${script}`, `700 28px ${head}`, `italic 28px ${body}`, `28px ${body}`].map((f) => document.fonts.load(f, sample).catch(() => [])),
+    ...[`64px ${script}`, `84px ${latinScript}`, `700 28px ${head}`, `italic 28px ${body}`, `28px ${body}`].map((f) => document.fonts.load(f, sample).catch(() => [])),
   ]);
 
   const canvas = document.createElement("canvas");
@@ -67,14 +69,14 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Your browser can't draw the picture.");
 
-  ctx.drawImage(art, 0, 0, W, H);
-  // Tint the ivory carving with the wedding colours (as on the invitation).
-  ctx.globalCompositeOperation = "multiply";
-  ctx.globalAlpha = 0.5;
-  ctx.fillStyle = mix(design.colors.floralA, "#ffffff", 0.15);
+  // Paper in the wedding colours, then the champagne-gold carving on top (as on the invitation).
+  const paper = ctx.createRadialGradient(CX, H * 0.5, 120, CX, H * 0.5, H * 0.62);
+  paper.addColorStop(0, design.colors.card);
+  paper.addColorStop(0.6, design.colors.background);
+  paper.addColorStop(1, mix(design.colors.background, design.colors.floralA, 0.4));
+  ctx.fillStyle = paper;
   ctx.fillRect(0, 0, W, H);
-  ctx.globalCompositeOperation = "source-over";
-  ctx.globalAlpha = 1;
+  ctx.drawImage(art, 0, 0, W, H);
 
   ctx.textAlign = "center";
   ctx.textBaseline = "alphabetic";
@@ -95,14 +97,14 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   spacing(0);
 
   // Names
-  fit(c.brideName, (s) => `${s}px ${script}`, 128, 580);
-  ctx.fillText(c.brideName, CX, 625);
+  fit(first, (s) => `${s}px ${script}`, 128, 580);
+  ctx.fillText(first, CX, 625);
   ctx.fillStyle = accent;
-  ctx.font = `84px ${script}`;
+  ctx.font = `84px ${latinScript}`;
   ctx.fillText("&", CX, 712);
   ctx.fillStyle = ink;
-  fit(c.groomName, (s) => `${s}px ${script}`, 128, 580);
-  ctx.fillText(c.groomName, CX, 818);
+  fit(second, (s) => `${s}px ${script}`, 128, 580);
+  ctx.fillText(second, CX, 818);
 
   // Divider
   ctx.strokeStyle = accent;
@@ -136,12 +138,12 @@ export async function gateCardPicture(content: InviteContent, design: InviteDesi
   spacing(0);
   if (time) {
     y += 48;
-    ctx.font = `600 ${si ? 32 : 30}px ${head}`;
+    fit(time, (s) => `600 ${s}px ${head}`, si ? 32 : 30, 580);
     ctx.fillText(time, CX, y);
   }
   if (c.venueName) {
     y += 58;
-    fit(c.venueName, (s) => `${si ? "" : "italic "}600 ${s}px ${head}`, 42, 580);
+    fit(c.venueName, (s) => `700 ${s}px ${head}`, 50, 580);
     ctx.fillText(c.venueName, CX, y);
   }
   if (c.address && y < 1190) {

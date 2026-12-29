@@ -53,6 +53,7 @@ describe("digital invitation", () => {
     expect(monogram("sachini", "Dilshan")).toEqual(["S", "D"]);
     const guest = { name: "Nimal", rsvpToken: "tok" } as Parameters<typeof inviteUrl>[1];
     expect(inviteUrl("https://x.app", guest)).toBe("https://x.app/invite/tok?to=you");
+    expect(inviteUrl("https://x.app", guest, "si")).toBe("https://x.app/invite/tok?to=you&lang=si");
     expect(inviteUrl("https://x.app", { ...guest, adults: 2, children: 0 })).toBe("https://x.app/invite/tok?to=both");
     expect(inviteUrl("https://x.app", { ...guest, adults: 2, children: 1 })).toBe("https://x.app/invite/tok?to=family");
     expect(inviteUrl("https://x.app", { ...guest, adults: 4, children: 0, partyType: "couple" })).toBe("https://x.app/invite/tok?to=both");

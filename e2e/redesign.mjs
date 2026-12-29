@@ -176,6 +176,10 @@ await step("venue designer: turn a table, decor outdoors, 3D view", async () => 
 
 await step("guest report shows tables", async () => {
   await page.goto(B + "/guests/report");
+  await page.locator(".greport-names-list li").first().waitFor();
+  if (/table/i.test(await page.locator(".greport").innerText())) throw new Error("the names-only list mentions tables");
+  if (/table/i.test(decodeURIComponent(await page.locator('a[href^="https://wa.me/?text="]').getAttribute("href")))) throw new Error("the shared text mentions tables");
+  await page.getByRole("tab", { name: "By table" }).click();
   await page.getByRole("heading", { name: /Table/ }).first().waitFor();
   await page.getByRole("tab", { name: /A–Z/ }).click();
   await page.locator(".greport-alpha li").first().waitFor();

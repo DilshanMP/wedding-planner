@@ -6,6 +6,7 @@ import { Armchair, CalendarClock, ImagePlus, ListChecks, Mail, Palette, Sparkles
 import { formatLongDate, formatTime, greeting } from "@/lib/domain/dates";
 import { formatLKR, percent } from "@/lib/domain/money";
 import { menuProgress, seatsUsed } from "@/lib/domain/planner";
+import { parseRef, refSize } from "@/lib/domain/seating";
 import type { TimelineEvent, WeddingData } from "@/lib/domain/types";
 import { useFileUrl } from "@/lib/hooks/use-file-url";
 import { Ring, cx } from "@/components/ui/primitives";
@@ -89,10 +90,7 @@ export function PlanTiles({ data, m }: {
 }) {
   const { planner } = data;
   const menu = menuProgress(planner.menu);
-  const partySize = (id: string) => {
-    const g = data.guests.find((x) => x.id === id);
-    return g ? g.adults + g.children : 0;
-  };
+  const partySize = (ref: string) => refSize(ref, data.guests.find((x) => x.id === parseRef(ref).guestId));
   const seated = planner.seating.tables.reduce((n, t) => n + seatsUsed(t, partySize), 0);
   const people = data.guests.reduce((n, g) => n + g.adults + g.children, 0);
   const st = planner.stationery.text;

@@ -118,7 +118,7 @@ function pieces(x: Ctx) {
   const hosts = [t.brideParents, t.groomParents].filter(Boolean).join("  &  ");
   const full = t.brideFull || t.groomFull ? `${t.brideFull || t.brideName} & ${t.groomFull || t.groomName}` : "";
   const time = t.ceremonyTime || t.time;
-  const when = `${time ? formatTime(time).replace(":00", "") : ""}`;
+  const when = `${time ? formatTime(time).replace(":00", "") : ""}${time && t.onwards ? " onwards" : ""}`;
   const where = [t.venueName, t.address].filter(Boolean);
   const rsvp = t.rsvpDeadline ? `Kindly reply by ${formatDate(t.rsvpDeadline)}` : "";
   // Long messages get a slightly smaller size before anything is cut.

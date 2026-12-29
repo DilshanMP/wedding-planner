@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, matchColors, newProject,
-  normalizeInvites, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
+  CARD_LAYOUTS, FONTS, TEMPLATES, applyTemplate, checkRsvp, contentFromWedding, designFromTemplate, makeSlug, inviteLink, linkPicture, withLanguage, shareMessage, matchColors, newProject,
+  normalizeInvites, paletteFromTheme, readableOn, SLUG_RE, snapshot, hasUnpublishedChanges, type PublishedInvitation,
 } from "../invite-studio";
+import { calendarFile, startInstant } from "../invite-links";
 import { generateWording } from "../invite-wording";
 import { contrast } from "../../theme-colors";
 import { LocalPublished } from "../../data/published";
@@ -56,6 +57,32 @@ describe("smart colours", () => {
   });
 });
 
+describe("one ceremony time, onwards", () => {
+  it("counts down to the ceremony and leaves the reception out of the calendar", () => {
+    const c = { ...contentFromWedding(wedding), time: "16:00", ceremonyTime: "17:00", onwards: true };
+    expect(startInstant(c).toISOString()).toBe("2027-05-27T11:30:00.000Z");
+    expect(calendarFile(c, "x")).toContain("17:00 onwards");
+    expect(calendarFile(c, "x")).not.toContain("Reception");
+    expect(startInstant({ ...c, onwards: false }).toISOString()).toBe("2027-05-27T10:30:00.000Z");
+  });
+
+  it("runs until midnight in the calendar", () => {
+    const c = { ...contentFromWedding(wedding), ceremonyTime: "17:00", onwards: true };
+    expect(calendarFile(c, "x")).toContain("DTEND:20270527T183000Z");
+  });
+
+  it("is on for saved garden-gate invitations unless turned off, and off for the others", () => {
+    const gate = { templateId: "crystal-gate" };
+    const saved = normalizeInvites({ projects: [{ id: "a", design: gate } as never, { id: "b", design: gate, content: { onwards: false } } as never] }, now).projects;
+    expect(saved.map((p) => p.content.onwards)).toEqual([true, false]);
+    expect(normalizeInvites({ projects: [{ id: "x" } as never] }, now).projects[0].content.onwards).toBeFalsy();
+  });
+
+  it("uses the hand-tuned ivory, champagne and dusty-pink palette for the default look", () => {
+    expect(paletteFromTheme(["#b9787f", "#dcc6a2", "#fbf7f0", "#a8875a"])).toEqual(designFromTemplate("crystal-gate").colors);
+  });
+});
+
 describe("wording", () => {
   const c = { ...contentFromWedding(wedding), brideFull: "Sachini Perera", groomFull: "Dilshan Silva" };
   it("writes English, Sinhala or both, and varies", () => {
@@ -75,6 +102,24 @@ describe("publishing", () => {
   it("makes safe, readable slugs", () => {
     expect(makeSlug("Sachini", "Dilshan", () => 0.5)).toMatch(/^sachini-and-dilshan-[a-z0-9]{4}$/);
     expect(SLUG_RE.test(makeSlug("සචිනි", "", () => 0.1))).toBe(true);
+  });
+
+  it("shares a link that says who it's for but not what it is", () => {
+    const link = inviteLink("https://x.app", "a-and-b-x1y2", "family");
+    expect(link).toBe("https://x.app/i/a-and-b-x1y2?to=family");
+    expect(inviteLink("https://x.app", "a-and-b-x1y2")).toBe("https://x.app/i/a-and-b-x1y2");
+    expect(shareMessage(link, "family")).toContain("An invitation for You & Your Family");
+    expect(shareMessage(link, "both", "si")).toContain("ඔබ දෙදෙනාට ආරාධනාවයි");
+    expect(shareMessage(link, "none")).not.toContain(" for ");
+  });
+
+  it("keeps the link, its picture and the message in one language", () => {
+    expect(inviteLink("https://x.app", "a-and-b-x1y2", "both", "si")).toBe("https://x.app/i/a-and-b-x1y2?to=both&lang=si");
+    expect(inviteLink("https://x.app", "a-and-b-x1y2", "none", "en")).toBe("https://x.app/i/a-and-b-x1y2?lang=en");
+    expect(linkPicture("both", "si")).toBe("/everafter/gate/card-si-both.jpg");
+    expect(linkPicture(null, "en")).toBe("/everafter/gate/card-en-none.jpg");
+    expect(shareMessage("L", "family", "si")).not.toMatch(/[A-KM-Za-z]/);
+    expect(withLanguage("https://x.app/i/a?to=you&lang=en", "si")).toBe("https://x.app/i/a?to=you&lang=si");
   });
 
   it("validates replies", () => {

@@ -1,8 +1,8 @@
 /**
- * Sound for the online invitation, made live with the Web Audio API — no
- * audio files to download and nothing copyrighted. An original music-box
- * lullaby in D major (3/4), a paper "whoosh" when the envelope opens, and
- * little bell sparkles for happy moments.
+ * Sound for the online invitation; nothing copyrighted. "Evening" is an
+ * original recorded piece (piano, guitar, strings and a light beat, loops).
+ * The rest is made live with the Web Audio API: a music-box lullaby in D major
+ * (3/4), a paper "whoosh" when the envelope opens, and little bell sparkles.
  *
  * Browsers only allow sound after a tap, so `start()` must be called from a
  * click handler.
@@ -13,6 +13,9 @@ import type { InviteMusic } from "./domain/planner";
 const BPM = 76;
 const BEAT = 60 / BPM;
 const BAR = BEAT * 3;
+
+/** Written for this app and rendered with the MIT-licensed FluidR3 soundfont. */
+const EVENING_SRC = "/everafter/music/evening.mp3";
 
 const midi = (n: number) => 440 * 2 ** ((n - 69) / 12);
 
@@ -48,6 +51,7 @@ export class InviteSound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private wet: GainNode | null = null;
+  private track: HTMLAudioElement | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
   private nextBar = 0;
   private bar = 0;
@@ -134,7 +138,7 @@ export class InviteSound {
 
   private tick = () => {
     const ctx = this.ctx;
-    if (!ctx || this.music === "none") return;
+    if (!ctx || this.music === "none" || this.music === "evening") return;
     while (this.nextBar < ctx.currentTime + 0.6) {
       this.scheduleBar(this.nextBar, this.bar);
       this.bar += 1;
@@ -143,6 +147,23 @@ export class InviteSound {
     }
   };
 
+  /** The recorded piece, streamed through the same volume control. */
+  private playTrack() {
+    if (!this.track) {
+      this.track = new Audio(EVENING_SRC);
+      this.track.loop = true;
+      const level = this.ctx!.createGain();
+      level.gain.value = 0.8;
+      this.ctx!.createMediaElementSource(this.track).connect(level).connect(this.master!);
+    }
+    void this.track.play().catch(() => undefined); // blocked or offline: the invitation goes on without music
+  }
+
+  private stopTimer() {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
   /** Call from a tap. Starts the music (unless "none") with a gentle fade-in. */
   start(music: InviteMusic) {
     const ctx = this.ensure();
@@ -150,6 +171,12 @@ export class InviteSound {
     this.music = music;
     void ctx.resume();
     if (!this.muted) this.master!.gain.setTargetAtTime(0.9, ctx.currentTime, 0.6);
+    if (music === "evening") {
+      this.stopTimer();
+      this.playTrack();
+      return;
+    }
+    this.track?.pause();
     if (music !== "none" && !this.timer) {
       this.nextBar = ctx.currentTime + 0.9;
       this.bar = 0;
@@ -160,10 +187,10 @@ export class InviteSound {
 
   setMusic(music: InviteMusic) {
     this.music = music;
-    if (music === "none" && this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    } else if (music !== "none" && this.ctx && !this.timer) this.start(music);
+    if (music === "none") {
+      this.stopTimer();
+      this.track?.pause();
+    } else if (this.ctx) this.start(music);
   }
 
   setMuted(muted: boolean) {
@@ -174,6 +201,7 @@ export class InviteSound {
     else {
       void ctx.resume();
       this.master!.gain.setTargetAtTime(0.9, ctx.currentTime, 0.3);
+      if (this.music === "evening" && this.track?.paused) this.playTrack();
       if (this.nextBar < ctx.currentTime) this.nextBar = ctx.currentTime + 0.2;
     }
   }
@@ -182,8 +210,11 @@ export class InviteSound {
   setHidden(hidden: boolean) {
     const ctx = this.ctx;
     if (!ctx) return;
-    if (hidden) void ctx.suspend();
-    else if (!this.muted) {
+    if (hidden) {
+      this.track?.pause();
+      void ctx.suspend();
+    } else if (!this.muted) {
+      if (this.music === "evening") this.playTrack();
       void ctx.resume().then(() => {
         if (this.nextBar < ctx.currentTime) this.nextBar = ctx.currentTime + 0.2;
       });
@@ -233,8 +264,9 @@ export class InviteSound {
   }
 
   dispose() {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.stopTimer();
+    this.track?.pause();
+    this.track = null;
     void this.ctx?.close();
     this.ctx = null;
   }

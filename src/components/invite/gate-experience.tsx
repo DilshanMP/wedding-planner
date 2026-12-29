@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronDown, FastForward, RotateCcw, Volume2, VolumeX } from "lucide-react";
-import { ADDRESS_TEXT, FONTS, readableOn, type GuestLanguage } from "@/lib/domain/invite-studio";
-import { localise, shortDate, words } from "@/lib/domain/invite-i18n";
+import { ADDRESS_TEXT, FONTS, musicOf, readableOn, type GuestLanguage } from "@/lib/domain/invite-studio";
+import { clock, coupleNames, localise, shortDate, words } from "@/lib/domain/invite-i18n";
+import { SI_DISPLAY, SI_TEXT } from "@/lib/domain/sinhala-text";
 import { InviteSound } from "@/lib/invite-sound";
 import { mix } from "@/lib/theme-colors";
 import { CrystalBackdrop, GateDefs, RibbonBand, RibbonBow, Sparkle, gateTints, useGateIds } from "./gate-art";
@@ -64,14 +65,35 @@ function Petal({ color, edge }: { color: string; edge: string }) {
   );
 }
 
-export function GateExperience(props: ExperienceProps) {
-  const { design, guestName, addressee, framed, startOpen, silent, onOpen } = props;
+/** Pixels per second when the page glides down by itself, and how long it rests on the envelope. */
+const GLIDE = 62;
+const ENVELOPE_REST = 3200;
+/** How long the closed doors are shown before they open by themselves (`autoOpen`). */
+const AUTO_OPEN = 2600;
+
+export function GateExperience(given: ExperienceProps) {
+  // Links published before the option existed also show one time only.
+  const props = given.content.onwards === undefined ? { ...given, content: { ...given.content, onwards: true } } : given;
+  const { design, guestName, addressee, framed, startOpen, silent, onOpen, autoOpen } = props;
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<Phase>(startOpen ? 5 : 0);
   const [muted, setMuted] = useState(Boolean(silent));
+  // The doors opened by themselves: browsers allow music only after a touch, so it waits for one.
+  const [waiting, setWaiting] = useState(false);
   const [lang, setLang] = useState<GuestLanguage>(design.language ?? "en");
   const w = words(lang);
+  const si = lang === "si";
+  const music = musicOf(design);
   const content = localise(props.content, design.closingMessage, lang).content;
+  // Scrolling down the page hides the corner buttons so they never cover the text; scrolling up brings them back.
+  const [tucked, setTucked] = useState(false);
+  const lastTop = useRef(0);
+  const onScroll = () => {
+    const top = scroller.current?.scrollTop ?? 0;
+    if (Math.abs(top - lastTop.current) < 8) return;
+    setTucked(top > lastTop.current && top > 120);
+    lastTop.current = top;
+  };
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const sound = useRef<InviteSound | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -84,21 +106,65 @@ export function GateExperience(props: ExperienceProps) {
   const modern = design.addressing !== "name" || !guestName;
   const kind = addressee ?? (guestName ? "you" : design.publicAddress !== "none" ? design.publicAddress : null);
   const to = modern ? (kind ? ADDRESS_TEXT[kind][lang] : null) : guestName ?? null;
-  const script = FONTS[design.fonts.names].family;
-  const head = lang === "si" ? "'Abhaya Libre', 'Noto Serif Sinhala', serif" : FONTS[design.fonts.headings].family;
-  const body = lang === "si" ? "'Abhaya Libre', 'Noto Serif Sinhala', serif" : FONTS[design.fonts.body].family;
+  const [first, second] = coupleNames(content, lang);
+  const latinScript = FONTS[design.fonts.names].family;
+  const script = si ? SI_DISPLAY : latinScript;
+  const head = si ? SI_TEXT : FONTS[design.fonts.headings].family;
+  const body = si ? SI_TEXT : FONTS[design.fonts.body].family;
   const nameSize = (n: string) => Math.max(34, Math.min(64, 540 / Math.max(6, n.length * 0.55)));
   const tint = mix(c.floralA, "#ffffff", 0.15);
-  const petal = [c.floralA, mix(c.floralA, c.seal, 0.35), mix(c.floralA, "#ffffff", 0.3), mix(c.floralA, "#8a3442", 0.3)];
+  const petal = [mix(c.floralA, "#f0c4b4", 0.35), mix(c.floralA, c.seal, 0.35), mix(c.floralA, "#fff4ea", 0.45), mix(c.floralB, "#fff4ea", 0.3)];
 
-  const clear = () => {
+  /**
+   * After the rings appear the page glides down on its own as far as the reply
+   * form, resting on the envelope. Any touch, wheel, key or other scroll stops it.
+   */
+  const glide = useRef(0);
+  const stopGlide = useCallback(() => {
+    cancelAnimationFrame(glide.current);
+    glide.current = 0;
+  }, []);
+  const startGlide = () => {
+    const box = scroller.current;
+    if (!box) return;
+    const mid = (sel: string) => {
+      const el = box.querySelector(sel);
+      return el ? el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop : null;
+    };
+    let pos = box.scrollTop;
+    let last = 0;
+    let began = 0;
+    let rest = 0;
+    let rested = false;
+    const step = (now: number) => {
+      if (Math.abs(box.scrollTop - pos) > 4) return stopGlide(); // the guest took over
+      const dt = last ? Math.min(50, now - last) : 0;
+      last = now;
+      began ||= now;
+      const envelope = mid(".mx-env");
+      const end = mid("#rsvp");
+      if (!rested && envelope !== null && pos >= envelope - box.clientHeight * 0.4) {
+        rested = true;
+        rest = now + ENVELOPE_REST;
+      }
+      if (now >= rest) pos += (GLIDE * Math.min(1, (now - began) / 1600) * dt) / 1000;
+      const stop = Math.min(box.scrollHeight - box.clientHeight, (end ?? Infinity) - 24);
+      if (pos >= stop) return stopGlide();
+      box.scrollTop = pos;
+      glide.current = requestAnimationFrame(step);
+    };
+    glide.current = requestAnimationFrame(step);
+  };
+
+  const clear = useCallback(() => {
+    stopGlide();
     timers.current.forEach(clearTimeout);
     timers.current = [];
-  };
+  }, [stopGlide]);
   useEffect(() => () => {
     clear();
     sound.current?.dispose();
-  }, []);
+  }, [clear]);
   useEffect(() => {
     const onVis = () => sound.current?.setHidden(document.hidden);
     document.addEventListener("visibilitychange", onVis);
@@ -107,13 +173,14 @@ export function GateExperience(props: ExperienceProps) {
 
   const at = (s: number, fn: () => void) => timers.current.push(setTimeout(fn, s * 1000));
 
-  const open = () => {
+  const open = (byItself = false) => {
     if (phase !== 0) return;
     onOpen?.();
-    if (!silent) {
+    if (byItself) setWaiting(!silent && music !== "none");
+    else if (!silent) {
       sound.current ??= new InviteSound();
       sound.current.setMuted(muted);
-      sound.current.start(design.music);
+      sound.current.start(music);
       sound.current.chime();
     }
     if (reduce) {
@@ -134,7 +201,60 @@ export function GateExperience(props: ExperienceProps) {
       if (!silent) sound.current?.sparkle();
     });
     at(rings + T.rings, () => setPhase(5));
+    at(rings + T.rings + 1.4, startGlide);
   };
+
+  const openRef = useRef(open);
+  useEffect(() => {
+    openRef.current = open;
+  });
+  useEffect(() => {
+    if (!autoOpen || startOpen) return;
+    let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = () => {
+      live = false;
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", stop, true);
+      window.removeEventListener("keydown", stop, true);
+      document.removeEventListener("visibilitychange", wait);
+    };
+    const wait = () => {
+      clearTimeout(timer);
+      if (!live || document.hidden) return;
+      timer = setTimeout(() => {
+        stop();
+        openRef.current(true);
+      }, AUTO_OPEN);
+    };
+    // Any touch hands the doors to the guest (they may be choosing a language).
+    window.addEventListener("pointerdown", stop, true);
+    window.addEventListener("keydown", stop, true);
+    document.addEventListener("visibilitychange", wait);
+    // Count from when the doors can be seen, not from when they start loading.
+    const doors = new Image();
+    doors.src = `${ART}/doors.webp`;
+    doors.decode().then(wait, wait);
+    return stop;
+  }, [autoOpen, startOpen]);
+
+  const startMusic = useCallback(() => {
+    setWaiting(false);
+    sound.current ??= new InviteSound();
+    sound.current.start(music);
+  }, [music]);
+  useEffect(() => {
+    if (!waiting) return;
+    const onTouch = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest(".mx-sound")) return; // the button does it itself
+      // Swiping doesn't count as a touch that allows sound.
+      if (navigator.userActivation && !navigator.userActivation.isActive) return;
+      startMusic();
+    };
+    const events = ["click", "touchend", "keydown"] as const;
+    events.forEach((n) => window.addEventListener(n, onTouch, true));
+    return () => events.forEach((n) => window.removeEventListener(n, onTouch, true));
+  }, [waiting, startMusic]);
 
   const skip = () => {
     clear();
@@ -146,14 +266,15 @@ export function GateExperience(props: ExperienceProps) {
     clear();
     setPhase(startOpen ? 5 : 0);
     scroller.current?.scrollTo({ top: 0 });
-  }, [startOpen]);
+  }, [startOpen, clear]);
 
   const toggleMute = () => {
+    if (waiting) return startMusic();
     const next = !muted;
     setMuted(next);
     if (!sound.current && !next && !silent) {
       sound.current = new InviteSound();
-      sound.current.start(design.music);
+      sound.current.start(music);
     }
     sound.current?.setMuted(next);
   };
@@ -168,6 +289,7 @@ export function GateExperience(props: ExperienceProps) {
     "--mx-glow": mix(c.accent, "#fff3d6", 0.55),
     "--mx-tint-color": tint,
     "--mx-script": script,
+    "--mx-amp": latinScript,
     "--mx-head": head,
     "--mx-body": body,
     "--ea-bg": c.background,
@@ -179,17 +301,19 @@ export function GateExperience(props: ExperienceProps) {
     "--ea-names": script,
     "--ea-head": head,
     "--ea-body": body,
-  }) as CSSProperties, [c, tint, script, head, body]);
+  }) as CSSProperties, [c, tint, script, latinScript, head, body]);
 
   const opened = phase === 5;
   const show = (p: Phase) => phase >= p;
   const instant = reduce || startOpen;
   const ink = mix(c.ink, "#000000", 0.3);
   // Camera: move in on the card while it is read, ease back for the rings.
+  const when = content.onwards && content.ceremonyTime ? { title: content.ceremonyTitle, time: w.onwards(clock(content.ceremonyTime, lang)) } : null;
+  const up = when ? 16 : 0; // make room for the time line
   const camera = phase === 3 ? { scale: 1.2, y: "-3%" } : phase === 4 ? { scale: 1.06, y: "0%" } : { scale: 1, y: "0%" };
 
   return (
-    <div className={`mx-root${framed ? " mx-root--framed" : ""}${lang === "si" ? " is-si" : ""}`} style={vars} data-phase={phase} lang={lang}>
+    <div className={`mx-root${framed ? " mx-root--framed" : ""}${si ? " is-si" : ""}`} style={vars} data-phase={phase} lang={lang}>
       <div className="mx-crystal" aria-hidden="true">
         <CrystalBackdrop c={c} />
         <div className="mx-prism" />
@@ -199,7 +323,7 @@ export function GateExperience(props: ExperienceProps) {
       </div>
       <svg width="0" height="0" className="mx-defs" aria-hidden="true"><GateDefs ids={ids} t={t} /></svg>
 
-      <div ref={scroller} className="mx-scroll" style={{ overflowY: opened ? "auto" : "hidden" }}>
+      <div ref={scroller} className="mx-scroll" onScroll={onScroll} onPointerDown={stopGlide} onTouchStart={stopGlide} onWheel={stopGlide} onKeyDown={stopGlide} style={{ overflowY: opened ? "auto" : "hidden" }}>
         <section className="mx-hero" aria-label={`${content.brideName} & ${content.groomName}`}>
           <motion.div className="mx-camera" initial={false} animate={camera} transition={{ duration: instant ? 0 : phase === 3 ? T.card * 0.6 : 1.4, ease: EASE }}>
             <div className="mx-stage">
@@ -217,13 +341,19 @@ export function GateExperience(props: ExperienceProps) {
 
                 {/* Card text on the blank panel */}
                 {[
-                  <text key="k" x={CX} y="588" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 21 : 15} fontWeight="700" letterSpacing={lang === "si" ? 0.5 : 3.2} fill={ink}>{lang === "si" ? w.gettingMarried : w.gettingMarried.toUpperCase()}</text>,
-                  <text key="b" x={CX} y="672" textAnchor="middle" fontFamily={script} fontSize={nameSize(content.brideName)} fill={ink}>{content.brideName}</text>,
-                  <text key="a" x={CX} y="716" textAnchor="middle" fontFamily={script} fontSize="34" fill={c.accent}>&amp;</text>,
-                  <text key="g" x={CX} y="772" textAnchor="middle" fontFamily={script} fontSize={nameSize(content.groomName)} fill={ink}>{content.groomName}</text>,
-                  <g key="d"><path d={`M${CX - 70} 812H${CX - 12}M${CX + 12} 812H${CX + 70}`} stroke={c.accent} strokeWidth="1.6" /><path d={`M${CX} 805L${CX + 7} 812L${CX} 819L${CX - 7} 812Z`} fill={c.accent} /></g>,
-                  <text key="t" x={CX} y="856" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 22 : 18} fontWeight="700" letterSpacing={lang === "si" ? 0.5 : 3.6} fill={ink}>{shortDate(content.date, lang)}</text>,
-                  <text key="v" x={CX} y="892" textAnchor="middle" fontFamily={head} fontSize={lang === "si" ? 19 : 17} fontStyle={lang === "si" ? undefined : "italic"} fontWeight="600" fill={ink} opacity="0.9">{content.venueName}</text>,
+                  <text key="k" x={CX} y={588 - up / 2} textAnchor="middle" fontFamily={head} fontSize={si ? 18 : 13} fontWeight="700" letterSpacing={si ? 0 : 2.2} fill={ink}>{si ? w.gettingMarried : w.gettingMarried.toUpperCase()}</text>,
+                  <text key="b" x={CX} y={672 - up} textAnchor="middle" fontFamily={script} fontWeight={si ? 700 : 400} fontSize={nameSize(first)} fill={ink}>{first}</text>,
+                  <text key="a" x={CX} y={716 - up * 1.2} textAnchor="middle" fontFamily={latinScript} fontSize="34" fill={c.accent}>&amp;</text>,
+                  <text key="g" x={CX} y={772 - up * 1.6} textAnchor="middle" fontFamily={script} fontWeight={si ? 700 : 400} fontSize={nameSize(second)} fill={ink}>{second}</text>,
+                  <g key="d" transform={`translate(0 ${-up * 1.9})`}><path d={`M${CX - 70} 812H${CX - 12}M${CX + 12} 812H${CX + 70}`} stroke={c.accent} strokeWidth="1.6" /><path d={`M${CX} 805L${CX + 7} 812L${CX} 819L${CX - 7} 812Z`} fill={c.accent} /></g>,
+                  <text key="t" x={CX} y={856 - up * 2.1} textAnchor="middle" fontFamily={head} fontSize={si ? 20 : 18} fontWeight="700" letterSpacing={si ? 0 : 3.6} fill={ink}>{shortDate(content.date, lang)}</text>,
+                  when && (
+                    <g key="w">
+                      <text x={CX} y="845" textAnchor="middle" fontFamily={head} fontSize={si ? 16.5 : 12} fontWeight="700" letterSpacing={si ? 0 : 2} fill={ink}>{si ? when.title : when.title.toUpperCase()}</text>
+                      <text x={CX} y="867" textAnchor="middle" fontFamily={head} fontSize={si ? 17 : 18} fontWeight="600" fill={ink}>{when.time}</text>
+                    </g>
+                  ),
+                  <text key="v" x={CX} y={when ? 899 : 892} textAnchor="middle" fontFamily={head} fontSize={Math.max(12, Math.min(23, 440 / Math.max(1, content.venueName.length)))} fontWeight="700" fill={ink}>{content.venueName}</text>,
                 ].map((el, i) => (
                   <motion.g key={i} initial={false} animate={show(3) ? { opacity: 1, y: 0 } : { opacity: 0, y: 14 }}
                     transition={{ duration: instant ? 0 : 0.9, delay: instant ? 0 : 0.35 + i * 0.2 * pace, ease: EASE }}>
@@ -239,7 +369,9 @@ export function GateExperience(props: ExperienceProps) {
                   <motion.g initial={false} animate={show(4) ? { y: 0, opacity: 1, rotate: 0, scale: 1 } : { y: 900, opacity: 0, rotate: -18, scale: 0.6 }}
                     transition={{ duration: instant ? 0 : T.rings, ease: EASE }} style={{ transformBox: "fill-box", transformOrigin: "center" }}>
                     <g className={opened ? "mx-ring-float" : undefined}>
-                      <image href={`${ART}/rings.webp`} x="-74" y="-87" width="148" height="174" />
+                      <g className={show(4) && !instant ? "mx-ring-spin" : undefined}>
+                        <image href={`${ART}/rings.webp`} x="-74" y="-87" width="148" height="174" />
+                      </g>
                     </g>
                   </motion.g>
                   {show(4) && [[-92, -60, 12, 0], [96, -72, 10, 0.6], [-70, 70, 9, 1.1], [80, 62, 11, 0.3], [0, -118, 14, 0.9], [120, 6, 8, 1.4], [-124, 4, 8, 1.8]].map(([x, y, s, d], i) => (
@@ -276,15 +408,15 @@ export function GateExperience(props: ExperienceProps) {
             <div className="mx-ribbon" aria-hidden="true">
               <motion.div className="mx-band mx-band--l" initial={false} animate={show(1) ? { x: "-75%", y: 160, rotate: -16, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon * 1.3, ease: [0.5, 0, 0.75, 0.4] }}>
-                <RibbonBand ids={ids} t={t} half="left" />
+                <RibbonBand t={t} half="left" />
               </motion.div>
               <motion.div className="mx-band mx-band--r" initial={false} animate={show(1) ? { x: "75%", y: 180, rotate: 14, opacity: 0 } : { x: 0, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon * 1.3, ease: [0.5, 0, 0.75, 0.4] }}>
-                <RibbonBand ids={ids} t={t} half="right" />
+                <RibbonBand t={t} half="right" />
               </motion.div>
               <motion.div className="mx-bow" initial={false} animate={show(1) ? { scale: 0.3, y: -40, rotate: 20, opacity: 0 } : { scale: 1, y: 0, rotate: 0, opacity: 1 }}
                 transition={{ duration: instant ? 0 : T.ribbon, ease: [0.45, 0, 0.7, 0.5] }}>
-                <RibbonBow ids={ids} t={t} />
+                <RibbonBow t={t} />
               </motion.div>
             </div>
           )}
@@ -316,9 +448,9 @@ export function GateExperience(props: ExperienceProps) {
                   {modern ? <>{w.invitationFor}<b>{to}</b></> : <>{w.dear} <b>{to}</b></>}
                 </p>
               )}
-              <button type="button" className="mx-tap" onClick={open} aria-label={`${lang === "si" ? w.tapToOpen : design.openingText} — ${content.brideName} & ${content.groomName}`} />
+              <button type="button" className="mx-tap" onClick={() => open()} aria-label={`${lang === "si" ? w.tapToOpen : design.openingText} — ${content.brideName} & ${content.groomName}`} />
               <div className="mx-hint-wrap">
-                <button type="button" className="mx-hint" onClick={open} tabIndex={-1}><span aria-hidden="true" className="mx-hint-dot" />{lang === "si" ? w.tapToOpen : design.openingText}</button>
+                <button type="button" className="mx-hint" onClick={() => open()} tabIndex={-1}><span aria-hidden="true" className="mx-hint-dot" />{lang === "si" ? w.tapToOpen : design.openingText}</button>
                 <LangToggle lang={lang} onChange={setLang} />
               </div>
             </>
@@ -335,14 +467,14 @@ export function GateExperience(props: ExperienceProps) {
         {opened && <GatePage content={props.content} design={design} ids={ids} t={t} lang={lang} rsvp={props.rsvp} shareUrl={props.shareUrl} onReplay={reset} startOpen={startOpen} />}
       </div>
 
-      <div className="ea-controls mx-controls">
+      <div className={`ea-controls mx-controls${tucked && opened ? " is-tucked" : ""}`}>
         {opened && <LangToggle lang={lang} onChange={setLang} className="inv-lang--sm" />}
         {phase > 0 && phase < 5 && <button type="button" className="ea-ctl" onClick={skip}><FastForward aria-hidden="true" />{w.skipShort}</button>}
         {phase === 0 && <button type="button" className="ea-ctl" onClick={skip}>{w.skip}</button>}
         {opened && !startOpen && <button type="button" className="ea-ctl ea-ctl--icon" onClick={reset} aria-label={w.replay} title={w.replay}><RotateCcw aria-hidden="true" /></button>}
-        {!silent && design.music !== "none" && (
-          <button type="button" className="ea-ctl ea-ctl--icon" onClick={toggleMute} aria-pressed={!muted} aria-label={muted ? w.musicOn : w.musicOff}>
-            {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
+        {!silent && music !== "none" && (
+          <button type="button" className={`ea-ctl mx-sound${waiting ? "" : " ea-ctl--icon"}`} onClick={toggleMute} aria-pressed={!muted && !waiting} aria-label={muted || waiting ? w.musicOn : w.musicOff}>
+            {waiting ? <><Volume2 aria-hidden="true" />{w.musicShort}</> : muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
           </button>
         )}
       </div>

@@ -2,37 +2,37 @@
 
 import { Link2, MessageCircle } from "lucide-react";
 import { useAuth, useStore } from "@/lib/store/provider";
-import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
+import { invitationMessage, inviteUrl, whatsAppChatLink } from "@/lib/domain/invitations";
+import { publicOrigin } from "@/lib/public-origin";
+import type { GuestLanguage } from "@/lib/domain/invite-studio";
 import type { Guest, Wedding } from "@/lib/domain/types";
 import { Toggle } from "@/components/ui/fields";
 import { useToast } from "@/components/shell/toast";
 
 /** Send by WhatsApp (marks the invitation sent) and copy the personal RSVP link. */
-export function GuestInviteActions({ guest, wedding }: { guest: Guest; wedding: Wedding }) {
+export function GuestInviteActions({ guest, wedding, lang }: { guest: Guest; wedding: Wedding; lang: GuestLanguage }) {
   const store = useStore();
   const auth = useAuth();
   const toast = useToast();
   const online = auth.mode === "cloud" && wedding.rsvpEnabled;
-  const link = online && typeof window !== "undefined" ? inviteUrl(window.location.origin, guest) : null;
-  const wa = whatsAppLink(guest, invitationMessage(wedding, guest, link));
+  const link = online && typeof window !== "undefined" ? inviteUrl(publicOrigin(window.location.origin), guest, lang) : null;
+  const wa = whatsAppChatLink(guest, invitationMessage(wedding, guest, link, lang));
 
   return (
     <span className="inline-flex gap-1">
-      {wa && (
-        <a
-          href={wa}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5"
-          aria-label={`Send invitation to ${guest.name} on WhatsApp`}
-          title="Send on WhatsApp"
-          onClick={() => {
-            if (guest.invitation === "not_sent") store.upsert("guests", { ...guest, invitation: "sent" });
-          }}
-        >
-          <MessageCircle className="wos-icon" aria-hidden="true" />
-        </a>
-      )}
+      <a
+        href={wa}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5"
+        aria-label={`Send invitation to ${guest.name} on WhatsApp`}
+        title="Send on WhatsApp"
+        onClick={() => {
+          if (guest.invitation === "not_sent") store.upsert("guests", { ...guest, invitation: "sent" });
+        }}
+      >
+        <MessageCircle className="wos-icon" aria-hidden="true" />
+      </a>
       {link && (
         <button
           type="button"
