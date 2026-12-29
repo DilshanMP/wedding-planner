@@ -2,18 +2,20 @@
 
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { useCallback, useMemo, useState, type CSSProperties } from "react";
-import { Armchair, Box, Copy, Eye, GripVertical, LayoutGrid, Plus, Printer, RotateCcw, RotateCw, Ruler, Shuffle, Trash2, Trees, Users, X } from "lucide-react";
+import { useCallback, useMemo, useState, type CSSProperties, type DragEvent } from "react";
+import { Armchair, Box, ChevronDown, Copy, Eye, GripVertical, LayoutGrid, Plus, Printer, RotateCcw, RotateCw, Ruler, Shuffle, Trash2, Trees, Users, X } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
 import { usePlanner } from "@/lib/hooks/use-planner";
 import { newId } from "@/lib/domain/ids";
 import { guestMetrics } from "@/lib/domain/guests";
+import { autoSeat, freeSeats, parseRef, partiesAt, personLabel, personRef, refSize, seatPeople, typedNames, waitingOf } from "@/lib/domain/seating";
 import { defaultSeating, FIXTURE_LABEL, FIXTURE_SIZE, seatsUsed, type Fixture, type FixtureKind, type SeatingPlan, type SeatTable } from "@/lib/domain/planner";
 import type { Guest, WeddingData } from "@/lib/domain/types";
 import { Notice, PageHeader, SideChip, cx } from "@/components/ui/primitives";
 import { NumberField, Toggle } from "@/components/ui/fields";
 import { FloorPlan, type Selection } from "@/components/features/venue-designer";
 import type { CameraPreset } from "@/components/features/venue-3d";
+import { PartyDialog } from "@/components/features/party-dialog";
 import { PageSkeleton } from "@/components/shell/wedding-gate";
 import { useToast } from "@/components/shell/toast";
 
@@ -44,53 +46,71 @@ function Tables({ data }: { data: WeddingData }) {
   const [presetKey, setPresetKey] = useState(0);
   const [spin, setSpin] = useState(false);
   const [filter, setFilter] = useState("");
+  const [openParty, setOpenParty] = useState<string | null>(null);
+  const [editing, setEditing] = useState<string | null>(null);
 
   const guests = useMemo(() => data.guests.filter((g) => g.rsvp !== "no"), [data.guests]);
   const byId = useMemo(() => new Map(data.guests.map((g) => [g.id, g])), [data.guests]);
-  const partySize = useCallback((id: string) => {
-    const g = byId.get(id);
-    return g ? size(g) : 0;
-  }, [byId]);
-  const guestName = useCallback((id: string) => byId.get(id)?.name ?? "Removed guest", [byId]);
-  const seatedIds = new Set(plan.tables.flatMap((t) => t.guestIds));
-  const unseated = guests.filter((g) => !seatedIds.has(g.id));
-  const shownUnseated = unseated.filter((g) => !filter || `${g.name} ${g.category}`.toLowerCase().includes(filter.toLowerCase()));
+  const partySize = useCallback((ref: string) => refSize(ref, byId.get(parseRef(ref).guestId)), [byId]);
+  // A whole party, or one person of a party split between tables.
+  const guestName = (ref: string) => {
+    const { guestId, index } = parseRef(ref);
+    const g = byId.get(guestId);
+    return !g ? "Removed guest" : index === null ? g.name : personLabel(plan, g, index);
+  };
+  const unseated: Waiting[] = guests.map((guest) => ({ guest, people: waitingOf(plan, guest) })).filter((w) => w.people.length);
+  const waitingPeople = unseated.reduce((n, w) => n + w.people.length, 0);
+  const shownUnseated = unseated.filter(({ guest: g }) => !filter || `${g.name} ${g.category} ${typedNames(plan, g).join(" ")}`.toLowerCase().includes(filter.toLowerCase()));
+  const biggest = Math.max(0, ...plan.tables.map((t) => t.seats));
   const people = guests.reduce((n, g) => n + size(g), 0);
   const seated = plan.tables.reduce((n, t) => n + seatsUsed(t, partySize), 0);
   const seats = plan.tables.reduce((n, t) => n + t.seats, 0);
   const outdoor = plan.outdoorDepth ?? 0;
 
-  if (plan.tables.length === 0 && plan.fixtures.length === 0) return <Setup data={data} onCreate={setPlan} />;
+  if (plan.tables.length === 0 && plan.fixtures.length === 0) return <Setup data={data} onCreate={(p) => setPlan((prev) => ({ ...p, people: prev.people }))} />;
 
   const setTable = (id: string, patch: Partial<SeatTable>) => setPlan((p) => ({ ...p, tables: p.tables.map((t) => (t.id === id ? { ...t, ...patch } : t)) }));
   const setFixture = (id: string, patch: Partial<Fixture>) => setPlan((p) => ({ ...p, fixtures: p.fixtures.map((f) => (f.id === id ? { ...f, ...patch } : f)) }));
-  const seat = (tableId: string, guestId: string) => {
-    const table = plan.tables.find((t) => t.id === tableId);
-    if (!table) return;
-    const already = table.guestIds.includes(guestId);
-    const free = table.seats - seatsUsed(table, partySize) + (already ? partySize(guestId) : 0);
-    if (partySize(guestId) > free) {
-      toast(`${table.label} has ${free} free seat${free === 1 ? "" : "s"}; ${byId.get(guestId)?.name} need ${partySize(guestId)}.`, "danger");
-      return;
-    }
-    setPlan((p) => ({ ...p, tables: p.tables.map((t) => (t.id === tableId ? { ...t, guestIds: already ? t.guestIds : [...t.guestIds, guestId] } : { ...t, guestIds: t.guestIds.filter((x) => x !== guestId) })) }));
-    setSelectedGuest(null);
-    toast(`${byId.get(guestId)?.name} → ${table.label}`);
+  /** Who a reference stands for: one person, or everyone in the party still waiting. */
+  const picked = (ref: string) => {
+    const { guestId, index } = parseRef(ref);
+    const guest = byId.get(guestId);
+    return guest ? { guest, people: index === null ? waitingOf(plan, guest) : [index] } : null;
   };
-
-  const autoSeat = () => {
-    // Bride's side fills tables from the left, groom's side from the right; families and VIPs first.
-    const tables = plan.tables.map((t) => ({ ...t, guestIds: [...t.guestIds] }));
-    const order = (side: Guest["side"]) => [...tables].sort((a, b) => (side === "groom" ? b.x - a.x : a.x - b.x) || a.y - b.y);
-    for (const side of ["bride", "groom", "both"] as const) {
-      const list = unseated.filter((g) => g.side === side).sort((a, b) => Number(b.vip) - Number(a.vip) || a.category.localeCompare(b.category) || size(b) - size(a));
-      for (const g of list) {
-        const t = order(side).find((x) => x.seats - seatsUsed(x, partySize) >= size(g));
-        if (t) t.guestIds.push(g.id);
+  // A group bigger than any table fills the tables one after another; a family that could sit together isn't split by accident.
+  const fillsTables = (ref: string, guest: Guest) => parseRef(ref).index === null && size(guest) > biggest;
+  const seat = (tableId: string, ref: string) => {
+    const table = plan.tables.find((t) => t.id === tableId);
+    const p = picked(ref);
+    if (!table || !p || !p.people.length) return;
+    const { guest } = p;
+    const who = p.people.length === 1 ? personLabel(plan, guest, p.people[0]) : guest.name;
+    const free = freeSeats(table, byId);
+    const here = partiesAt(table, byId).find((x) => x.guestId === guest.id)?.people ?? [];
+    let people = p.people.filter((i) => !here.includes(i));
+    if (people.length > free) {
+      if (free < 1 || !fillsTables(ref, guest)) {
+        const small = p.people.length > 1 && free > 0 ? " Open the group to seat them one by one." : "";
+        toast(`${table.label} has ${Math.max(0, free)} free seat${free === 1 ? "" : "s"}; ${who} need${p.people.length === 1 ? "s" : ""} ${people.length}.${small}`, "danger");
+        return;
       }
+      people = people.slice(0, free);
     }
-    setPlan((p) => ({ ...p, tables }));
-    toast("Guests seated by side and category. Move anyone you like.");
+    const left = parseRef(ref).index === null ? p.people.length - people.length : 0;
+    setPlan((prev) => seatPeople(prev, guest, people, tableId));
+    setSelectedGuest(left ? ref : null);
+    toast(left ? `${people.length} of ${guest.name} → ${table.label}. ${left} still waiting: tap the next table.` : `${who}${people.length > 1 ? ` (${people.length})` : ""} → ${table.label}`);
+  };
+  const unseat = (guest: Guest, people: number[]) => setPlan((p) => seatPeople(p, guest, people, null));
+
+  const seatEveryone = () => {
+    // Families and VIPs first, biggest parties before small ones.
+    const parties = (["bride", "groom", "both"] as const).flatMap((side) =>
+      unseated.map((w) => w.guest).filter((g) => g.side === side).sort((a, b) => Number(b.vip) - Number(a.vip) || a.category.localeCompare(b.category) || size(b) - size(a)));
+    const next = autoSeat(plan, parties, byId);
+    setPlan(next);
+    const left = guests.reduce((n, g) => n + waitingOf(next, g).length, 0);
+    toast(left ? `Seated by side and category. ${left} ${left === 1 ? "person" : "people"} still need a table.` : "Guests seated by side and category. Move anyone you like.");
   };
 
   const addTable = (shape: SeatTable["shape"]) => {
@@ -139,6 +159,8 @@ function Tables({ data }: { data: WeddingData }) {
     toast(out ? "Moved inside the hall." : `Moved outside to the ${plan.outdoorLabel || "lakeside lawn"}.`);
   };
   const pickTable = (id: string) => (selectedGuest ? seat(id, selectedGuest) : setSelection(selection?.kind === "table" && selection.id === id ? null : { kind: "table", id }));
+  const pick = selectedGuest ? picked(selectedGuest) : null;
+  const hasRoom = pick && selectedGuest ? (t: SeatTable) => freeSeats(t, byId) >= (fillsTables(selectedGuest, pick.guest) ? 1 : pick.people.length) : null;
   const go = (p: CameraPreset) => {
     setPreset(p);
     setPresetKey((k) => k + 1);
@@ -167,18 +189,18 @@ function Tables({ data }: { data: WeddingData }) {
       <section className="menu-summary no-print" aria-label="Seating summary">
         <Stat label="Seated" value={`${seated} / ${people}`} detail="people (not counting ‘No’ replies)" />
         <Stat label="Free seats" value={String(Math.max(0, seats - seated))} detail={seats < people ? `${people - seats} more seats needed` : "Enough seats"} warn={seats < people} />
-        <Stat label="Waiting for a table" value={String(unseated.length)} detail="guest parties" />
+        <Stat label="Waiting for a table" value={String(waitingPeople)} detail={`people in ${unseated.length} ${unseated.length === 1 ? "party" : "parties"}`} />
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" className="wos-btn wos-btn--primary wos-btn--sm" onClick={autoSeat} disabled={unseated.length === 0}><Shuffle className="wos-icon" aria-hidden="true" />Seat Everyone</button>
+          <button type="button" className="wos-btn wos-btn--primary wos-btn--sm" onClick={seatEveryone} disabled={unseated.length === 0}><Shuffle className="wos-icon" aria-hidden="true" />Seat Everyone</button>
           <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={() => addTable("round")}><Plus className="wos-icon" aria-hidden="true" />Round</button>
           <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={() => addTable("long")}><Plus className="wos-icon" aria-hidden="true" />Long</button>
           <button type="button" className="wos-btn wos-btn--secondary wos-btn--sm" onClick={() => addTable("square")}><Plus className="wos-icon" aria-hidden="true" />Square</button>
         </div>
       </section>
 
-      {selectedGuest && (
-        <Notice tone="info" icon={<Armchair className="wos-icon" />} title={`Tap a table to seat ${byId.get(selectedGuest)?.name} (${partySize(selectedGuest)})`} action={<button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => setSelectedGuest(null)}>Cancel</button>}>
-          Tables with enough free seats are highlighted in green.
+      {pick && (
+        <Notice tone="info" icon={<Armchair className="wos-icon" />} title={`Tap a table to seat ${pick.people.length === 1 ? personLabel(plan, pick.guest, pick.people[0]) : `${pick.guest.name} (${pick.people.length})`}`} action={<button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => setSelectedGuest(null)}>Cancel</button>}>
+          {pick.people.length > 1 && fillsTables(selectedGuest!, pick.guest) ? "This group is bigger than one table. Tap one table after another and each one fills up." : "Tables with enough free seats are highlighted in green."}
         </Notice>
       )}
 
@@ -191,7 +213,7 @@ function Tables({ data }: { data: WeddingData }) {
                 <Toggle label="Show names" checked={showNames} onChange={setShowNames} />
               </div>
               <FloorPlan plan={plan} setPlan={setPlan} partySize={partySize} guestName={guestName} selection={selection} onSelect={setSelection}
-                onTableTap={pickTable} selectedGuest={selectedGuest} onDropGuest={seat} colors={theme.colors} showNames={showNames} snap={snap} />
+                onTableTap={pickTable} hasRoom={hasRoom} onDropGuest={seat} colors={theme.colors} showNames={showNames} snap={snap} />
               <p className="m-0 text-[13px] text-ink-muted no-print">Tap anything to select it, then drag to move, use the round handle to turn and the square handle to resize. Drag a guest from the list onto a table. Keys: arrows move, R turns, Delete removes.</p>
             </>
           ) : (
@@ -212,7 +234,7 @@ function Tables({ data }: { data: WeddingData }) {
 
         <aside className="flex flex-col gap-4 no-print">
           {table && (
-            <TablePanel table={table} byId={byId} partySize={partySize} unseated={unseated} onSeat={(gid) => seat(table.id, gid)} onChange={(patch) => setTable(table.id, patch)} onClose={() => setSelection(null)}
+            <TablePanel table={table} plan={plan} byId={byId} partySize={partySize} unseated={unseated} onUnseat={unseat} onNames={setEditing} onSeat={(gid) => seat(table.id, gid)} onChange={(patch) => setTable(table.id, patch)} onClose={() => setSelection(null)}
               onDelete={remove} onDuplicate={duplicate} onOutside={() => moveOutside(table, "table")} outside={table.y > plan.depth} />
           )}
           {fixture && (
@@ -220,26 +242,55 @@ function Tables({ data }: { data: WeddingData }) {
               onOutside={() => moveOutside(fixture, "fixture")} outside={fixture.y > plan.depth} />
           )}
           <section className="wos-card flex flex-col gap-3" aria-labelledby="h-unseated">
-            <h2 id="h-unseated" className="wos-card__title">Waiting for a table <span className="text-ink-muted">({unseated.length})</span></h2>
-            {unseated.length > 6 && <input type="search" className="wos-input" placeholder="Find a guest or category" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a guest" />}
+            <h2 id="h-unseated" className="wos-card__title">Waiting for a table <span className="text-ink-muted">({waitingPeople})</span></h2>
+            {unseated.length > 6 && <input type="search" className="wos-input" placeholder="Find a person, group or category" value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Find a guest" />}
             {unseated.length === 0 ? (
               <p className="m-0 text-[14px] text-ink-muted">{guests.length ? "Everyone has a seat. 🎉" : "Add guests first, then seat them here."}</p>
             ) : (
               <ul className="m-0 flex max-h-[440px] list-none flex-col gap-1 overflow-y-auto p-0">
-                {shownUnseated.map((g) => (
-                  <li key={g.id}>
-                    <button type="button" draggable onDragStart={(e) => { e.dataTransfer.setData("text/guest-id", g.id); e.dataTransfer.effectAllowed = "move"; }}
-                      onClick={() => setSelectedGuest(selectedGuest === g.id ? null : g.id)} className={cx("flex w-full cursor-grab items-center gap-2 rounded-xl border px-3 py-2 text-left", selectedGuest === g.id ? "border-wine-600 bg-wine-50" : "border-transparent hover:bg-surface-sunken")} aria-pressed={selectedGuest === g.id}>
-                      <GripVertical className="size-4 flex-none text-ink-muted" aria-hidden="true" />
-                      <SideChip side={g.side} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-semibold">{g.name}</span>
-                        {g.category && <span className="block truncate text-[12px] text-ink-muted">{g.category}</span>}
-                      </span>
-                      <span className="wos-num text-[13px] text-ink-muted">{size(g)}</span>
-                    </button>
-                  </li>
-                ))}
+                {shownUnseated.map(({ guest: g, people }) => {
+                  const open = openParty === g.id;
+                  const drag = (ref: string) => ({
+                    draggable: true,
+                    onDragStart: (e: DragEvent) => { e.dataTransfer.setData("text/guest-id", ref); e.dataTransfer.effectAllowed = "move"; },
+                    onClick: () => setSelectedGuest(selectedGuest === ref ? null : ref),
+                    "aria-pressed": selectedGuest === ref,
+                  });
+                  return (
+                    <li key={g.id}>
+                      <div className={cx("flex items-center rounded-xl border", selectedGuest === g.id ? "border-wine-600 bg-wine-50" : "border-transparent hover:bg-surface-sunken")}>
+                        <button type="button" {...drag(g.id)} className="flex min-w-0 flex-1 cursor-grab items-center gap-2 border-0 bg-transparent px-3 py-2 text-left text-ink">
+                          <GripVertical className="size-4 flex-none text-ink-muted" aria-hidden="true" />
+                          <SideChip side={g.side} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate text-[14px] font-semibold">{g.name}</span>
+                            {g.category && <span className="block truncate text-[12px] text-ink-muted">{g.category}</span>}
+                          </span>
+                          <span className="wos-num text-[13px] text-ink-muted">{people.length < size(g) ? `${people.length} of ${size(g)}` : people.length}</span>
+                        </button>
+                        {size(g) > 1 && (
+                          <button type="button" className="border-0 bg-transparent p-2 text-ink-muted" aria-expanded={open} aria-label={`Show the people in ${g.name}`} onClick={() => setOpenParty(open ? null : g.id)}>
+                            <ChevronDown className={cx("size-4 transition-transform", open && "rotate-180")} aria-hidden="true" />
+                          </button>
+                        )}
+                      </div>
+                      {open && (
+                        <div className="mb-2 ml-5 flex flex-col gap-0.5 border-l border-line pl-3">
+                          {people.map((i) => {
+                            const ref = personRef(g.id, i);
+                            return (
+                              <button key={i} type="button" {...drag(ref)} className={cx("flex cursor-grab items-center gap-2 rounded-lg border px-2 py-1.5 text-left text-[14px] text-ink", selectedGuest === ref ? "border-wine-600 bg-wine-50" : "border-transparent bg-transparent hover:bg-surface-sunken")}>
+                                <GripVertical className="size-3.5 flex-none text-ink-muted" aria-hidden="true" />
+                                <span className="min-w-0 truncate">{personLabel(plan, g, i)}</span>
+                              </button>
+                            );
+                          })}
+                          <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm self-start" onClick={() => setEditing(g.id)}><Users className="wos-icon" aria-hidden="true" />Names &amp; tables</button>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -250,18 +301,29 @@ function Tables({ data }: { data: WeddingData }) {
         </aside>
       </div>
 
+      <PartyDialog guest={editing ? byId.get(editing) : undefined} onClose={() => setEditing(null)} />
+
       {/* Printable seating list */}
       <section className="print-only">
         <h1 className="font-display text-[30px]">{data.wedding.brideName} &amp; {data.wedding.groomName} — seating</h1>
         {plan.tables.map((t) => (
           <div key={t.id} style={{ breakInside: "avoid", marginBottom: 12 }}>
             <h2 style={{ fontSize: 16, margin: "8px 0 4px" }}>{t.label} ({seatsUsed(t, partySize)}/{t.seats})</h2>
-            <p style={{ margin: 0, fontSize: 13 }}>{t.guestIds.map((id) => `${byId.get(id)?.name ?? ""} (${partySize(id)})`).join(" · ") || "—"}</p>
+            <p style={{ margin: 0, fontSize: 13 }}>{partiesAt(t, byId).filter((p) => p.guest).map(({ guest, people, whole }) => {
+              const g = guest!;
+              const named = size(g) > 1 && people.some((i) => typedNames(plan, g)[i].trim());
+              return `${g.name} (${whole ? people.length : `${people.length} of ${size(g)}`})${named ? `: ${people.map((i) => personLabel(plan, g, i)).join(", ")}` : ""}`;
+            }).join(" · ") || "—"}</p>
           </div>
         ))}
       </section>
     </>
   );
+}
+
+interface Waiting {
+  guest: Guest;
+  people: number[];
 }
 
 function Stat({ label, value, detail, warn }: { label: string; value: string; detail: string; warn?: boolean }) {
@@ -439,8 +501,9 @@ function PanelActions({ onDuplicate, onDelete, onOutside, outside }: { onDuplica
   );
 }
 
-function TablePanel({ table, byId, partySize, unseated, onSeat, onChange, onClose, onDelete, onDuplicate, onOutside, outside }: {
-  table: SeatTable; byId: Map<string, Guest>; partySize: (id: string) => number; unseated: Guest[]; onSeat: (guestId: string) => void;
+function TablePanel({ table, plan, byId, partySize, unseated, onSeat, onUnseat, onNames, onChange, onClose, onDelete, onDuplicate, onOutside, outside }: {
+  table: SeatTable; plan: SeatingPlan; byId: Map<string, Guest>; partySize: (id: string) => number; unseated: Waiting[];
+  onSeat: (ref: string) => void; onUnseat: (guest: Guest, people: number[]) => void; onNames: (guestId: string) => void;
   onChange: (patch: Partial<SeatTable>) => void; onClose: () => void; onDelete: () => void; onDuplicate: () => void; onOutside: () => void; outside: boolean;
 }) {
   const used = seatsUsed(table, partySize);
@@ -467,26 +530,46 @@ function TablePanel({ table, byId, partySize, unseated, onSeat, onChange, onClos
         <p className="m-0 text-[14px] text-ink-muted">Nobody here yet. Drag a guest onto the table, or add one below.</p>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-1 p-0">
-          {table.guestIds.map((id) => {
-            const g = byId.get(id);
-            return (
-              <li key={id} className="flex items-center gap-2 rounded-xl bg-surface-sunken px-3 py-2">
+          {partiesAt(table, byId).map(({ guestId, guest: g, people, whole }) => (
+            <li key={guestId} className="rounded-xl bg-surface-sunken px-3 py-2">
+              <div className="flex items-center gap-2">
                 {g && <SideChip side={g.side} />}
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[14px] font-semibold">{g?.name ?? "Removed guest"}</span>
                   {g?.category && <span className="block truncate text-[12px] text-ink-muted">{g.category}</span>}
                 </span>
-                <span className="wos-num text-[13px] text-ink-muted">{partySize(id)}</span>
-                <button type="button" className="border-0 bg-transparent p-1 text-ink-muted" aria-label={`Move ${g?.name} off this table`} onClick={() => onChange({ guestIds: table.guestIds.filter((x) => x !== id) })}><X style={{ width: 16, height: 16 }} /></button>
-              </li>
-            );
-          })}
+                <span className="wos-num text-[13px] text-ink-muted">{g && !whole ? `${people.length} of ${size(g)}` : people.length}</span>
+                <button type="button" className="border-0 bg-transparent p-1 text-ink-muted" aria-label={`Move ${g?.name ?? "removed guest"} off this table`}
+                  onClick={() => (g ? onUnseat(g, people) : onChange({ guestIds: table.guestIds.filter((r) => parseRef(r).guestId !== guestId) }))}><X style={{ width: 16, height: 16 }} /></button>
+              </div>
+              {g && size(g) > 1 && (
+                <>
+                  <ul className="m-0 mt-1 flex list-none flex-col p-0">
+                    {people.map((i) => (
+                      <li key={i} className="flex items-center gap-2 border-t border-line text-[14px]">
+                        <span className="min-w-0 flex-1 truncate">{personLabel(plan, g, i)}</span>
+                        <button type="button" className="border-0 bg-transparent p-1.5 text-ink-muted" aria-label={`Move ${personLabel(plan, g, i)} off this table`} onClick={() => onUnseat(g, [i])}><X style={{ width: 14, height: 14 }} /></button>
+                      </li>
+                    ))}
+                  </ul>
+                  <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => onNames(g.id)}><Users className="wos-icon" aria-hidden="true" />Names &amp; tables</button>
+                </>
+              )}
+            </li>
+          ))}
         </ul>
       )}
       {unseated.length > 0 && (
         <select className="wos-input" value="" onChange={(e) => e.target.value && onSeat(e.target.value)} aria-label={`Add a guest to ${table.label}`}>
           <option value="">+ Add a guest…</option>
-          {unseated.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.adults + g.children}){g.category ? ` · ${g.category}` : ""}</option>)}
+          {unseated.map(({ guest: g, people }) => size(g) === 1 ? (
+            <option key={g.id} value={g.id}>{g.name}{g.category ? ` · ${g.category}` : ""}</option>
+          ) : (
+            <optgroup key={g.id} label={`${g.name}${g.category ? ` · ${g.category}` : ""}`}>
+              {people.length > 1 && <option value={g.id}>{g.name}: {people.length < size(g) ? "the rest" : "everyone"} ({people.length})</option>}
+              {people.map((i) => <option key={i} value={personRef(g.id, i)}>{personLabel(plan, g, i)}</option>)}
+            </optgroup>
+          ))}
         </select>
       )}
       <PanelActions onDuplicate={onDuplicate} onDelete={onDelete} onOutside={onOutside} outside={outside} />

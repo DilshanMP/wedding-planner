@@ -3,17 +3,19 @@
 import { celebrate } from "@/lib/confetti";
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Download, Mail, Plus, Send, Sparkles } from "lucide-react";
+import { Download, Mail, Plus, Send, Sparkles, Users } from "lucide-react";
 import { usePage } from "@/lib/hooks/use-page";
 import { useQueryState } from "@/lib/hooks/use-query-state";
 import { useStore } from "@/lib/store/provider";
 import { GuestSheet } from "@/components/features/sheets";
 import { GUEST_GROUP_LABEL, SIDE_LABEL, guestGroup, guestMetrics, partySize, type GuestGroupId } from "@/lib/domain/guests";
+import { personLabel, tablesLabel, typedNames } from "@/lib/domain/seating";
 import { INVITATION_LABEL, INVITATION_TONE, MEAL_LABEL, PARTY_LABEL, RSVP_LABEL, RSVP_TONE } from "@/lib/domain/catalog";
 import { INVITATION_STATUSES, RSVP_STATUSES, type Guest, type InvitationStatus, type RsvpStatus } from "@/lib/domain/types";
 import { downloadCSV } from "@/lib/export";
 import { Badge, Card, EmptyState, Notice, PageHeader, ProgressBar, SideChip, cx } from "@/components/ui/primitives";
 import { PageSkeleton } from "@/components/shell/wedding-gate";
+import { PartyDialog } from "@/components/features/party-dialog";
 import { GuestForm } from "@/components/features/guest-form";
 import { GuestDonut } from "@/components/features/guest-donut";
 import { GuestInviteActions, RsvpSettings } from "@/components/features/guest-invite";
@@ -42,7 +44,7 @@ export function GuestsView() {
     const term = search.trim().toLowerCase();
     return page.data.guests
       .filter((g) => (!side || g.side === side) && (!group || guestGroup(g) === group) && (!invitation || g.invitation === invitation) && (!rsvp || g.rsvp === rsvp) && (!category || g.category === category))
-      .filter((g) => !term || `${g.name} ${g.phone} ${g.email} ${g.table} ${g.notes} ${g.category}`.toLowerCase().includes(term))
+      .filter((g) => !term || `${g.name} ${g.phone} ${g.email} ${tablesLabel(page.data.planner.seating, g)} ${g.notes} ${g.category} ${typedNames(page.data.planner.seating, g).join(" ")}`.toLowerCase().includes(term))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [page, side, group, invitation, rsvp, search, category]);
 
@@ -54,6 +56,10 @@ export function GuestsView() {
   const m = guestMetrics(data.guests, data.wedding);
   const fm = guestMetrics(filtered, data.wedding);
   const editing = data.guests.find((g) => g.id === editingId);
+  const party = data.guests.find((g) => g.id === q.get("people"));
+  const { seating } = data.planner;
+  /** The people of a party, once someone in it has a name. */
+  const members = (g: Guest) => (partySize(g) > 1 && typedNames(seating, g).some((n) => n.trim()) ? typedNames(seating, g).map((_, i) => personLabel(seating, g, i)).join(" · ") : "");
   const filtersOn = Boolean(side || group || invitation || rsvp || search || category);
   const usedCategories = [...new Set(data.guests.map((g) => g.category.trim()).filter(Boolean))].sort();
 
@@ -185,13 +191,14 @@ export function GuestsView() {
                         <td className="wrap">
                           <strong>{g.name}{g.vip && <Badge tone="champagne" plain className="ml-2 align-middle">VIP</Badge>}</strong>
                           <em>{g.category ? `${g.category} · ` : ""}{GUEST_GROUP_LABEL[guestGroup(g)]}{g.phone ? ` · ${g.phone}` : ""}</em>
+                          {members(g) && <span className="mt-1 block text-[13px] leading-[18px]">{members(g)}</span>}
                         </td>
                         <td><SideChip side={g.side} /></td>
-                        <td className="num">{partySize(g)}{g.children > 0 && <em className="block">{g.children} {g.children === 1 ? "child" : "children"}</em>}</td>
+                        <td className="num"><PeopleButton guest={g} onOpen={() => q.set({ people: g.id })} />{g.children > 0 && <em className="block">{g.children} {g.children === 1 ? "child" : "children"}</em>}</td>
                         <td><InlineSelect label={`Invitation for ${g.name}`} value={g.invitation} options={INVITATION_STATUSES.map((s) => [s, INVITATION_LABEL[s]])} tone={INVITATION_TONE[g.invitation]} onChange={(v) => patch(g, { invitation: v as InvitationStatus })} /></td>
                         <td><span className={cx(bloom === g.id && "wos-bloom inline-block")}><InlineSelect label={`RSVP for ${g.name}`} value={g.rsvp} options={RSVP_STATUSES.map((s) => [s, RSVP_LABEL[s]])} tone={RSVP_TONE[g.rsvp]} onChange={(v) => patch(g, { rsvp: v as RsvpStatus })} /></span></td>
                         <td>{g.meal === "unknown" ? <em>—</em> : MEAL_LABEL[g.meal]}</td>
-                        <td>{g.table || <em>—</em>}</td>
+                        <td className="wrap">{tablesLabel(seating, g) || <em>—</em>}</td>
                         <td className="whitespace-nowrap">
                           <GuestInviteActions guest={g} wedding={data.wedding} lang={inviteLang} />
                           <button type="button" className="wos-btn wos-btn--ghost wos-btn--sm" onClick={() => q.set({ guest: g.id })} aria-label={`Edit ${g.name}`}>Edit</button>
@@ -208,11 +215,13 @@ export function GuestsView() {
                     <div className="flex items-start justify-between gap-3">
                       <button type="button" className="flex flex-col border-0 bg-transparent p-0 text-left text-ink cursor-pointer" onClick={() => q.set({ guest: g.id })}>
                         <b className="text-[15px] leading-[22px] font-semibold">{g.name}</b>
-                        <span className="text-[13px] leading-[18px] text-ink-muted">{g.category ? `${g.category} · ` : ""}{GUEST_GROUP_LABEL[guestGroup(g)]} · {partySize(g)} {partySize(g) === 1 ? "person" : "people"}{g.table ? ` · ${g.table}` : ""}</span>
+                        <span className="text-[13px] leading-[18px] text-ink-muted">{g.category ? `${g.category} · ` : ""}{GUEST_GROUP_LABEL[guestGroup(g)]} · {partySize(g)} {partySize(g) === 1 ? "person" : "people"}{tablesLabel(seating, g) ? ` · ${tablesLabel(seating, g)}` : ""}</span>
+                        {members(g) && <span className="mt-1 text-[13px] leading-[18px]">{members(g)}</span>}
                       </button>
                       <SideChip side={g.side} />
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      {partySize(g) > 1 && <PeopleButton guest={g} onOpen={() => q.set({ people: g.id })} />}
                       <InlineSelect label={`Invitation for ${g.name}`} value={g.invitation} options={INVITATION_STATUSES.map((s) => [s, INVITATION_LABEL[s]])} tone={INVITATION_TONE[g.invitation]} onChange={(v) => patch(g, { invitation: v as InvitationStatus })} />
                       <InlineSelect label={`RSVP for ${g.name}`} value={g.rsvp} options={RSVP_STATUSES.map((s) => [s, RSVP_LABEL[s]])} tone={RSVP_TONE[g.rsvp]} onChange={(v) => patch(g, { rsvp: v as RsvpStatus })} />
                       <span className="ml-auto"><GuestInviteActions guest={g} wedding={data.wedding} lang={inviteLang} /></span>
@@ -226,6 +235,7 @@ export function GuestsView() {
       )}
 
       <GuestForm open={creating || Boolean(editing)} guest={editing} onClose={() => q.set({ guest: null, new: null })} />
+      <PartyDialog guest={party} onClose={() => q.set({ people: null })} />
       <ConfirmDialog
         open={confirmBulk}
         onCancel={() => setConfirmBulk(false)}
@@ -240,6 +250,17 @@ export function GuestsView() {
         confirmLabel="Mark as Sent"
       />
     </>
+  );
+}
+
+/** The head count of a party; opens the list of who they are. */
+function PeopleButton({ guest, onOpen }: { guest: Guest; onOpen: () => void }) {
+  const n = partySize(guest);
+  if (n === 1) return <>1</>;
+  return (
+    <button type="button" className="wos-chip !h-7 !px-3" aria-label={`Names and tables of the ${n} people in ${guest.name}`} title="Names and tables" onClick={onOpen}>
+      <Users className="size-3.5" aria-hidden="true" />{n}
+    </button>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { Link2, MessageCircle } from "lucide-react";
 import { useAuth, useStore } from "@/lib/store/provider";
-import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
+import { invitationMessage, inviteUrl, whatsAppChatLink } from "@/lib/domain/invitations";
 import { publicOrigin } from "@/lib/public-origin";
 import type { GuestLanguage } from "@/lib/domain/invite-studio";
 import type { Guest, Wedding } from "@/lib/domain/types";
@@ -16,25 +16,23 @@ export function GuestInviteActions({ guest, wedding, lang }: { guest: Guest; wed
   const toast = useToast();
   const online = auth.mode === "cloud" && wedding.rsvpEnabled;
   const link = online && typeof window !== "undefined" ? inviteUrl(publicOrigin(window.location.origin), guest, lang) : null;
-  const wa = whatsAppLink(guest, invitationMessage(wedding, guest, link, lang));
+  const wa = whatsAppChatLink(guest, invitationMessage(wedding, guest, link, lang));
 
   return (
     <span className="inline-flex gap-1">
-      {wa && (
-        <a
-          href={wa}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5"
-          aria-label={`Send invitation to ${guest.name} on WhatsApp`}
-          title="Send on WhatsApp"
-          onClick={() => {
-            if (guest.invitation === "not_sent") store.upsert("guests", { ...guest, invitation: "sent" });
-          }}
-        >
-          <MessageCircle className="wos-icon" aria-hidden="true" />
-        </a>
-      )}
+      <a
+        href={wa}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="wos-btn wos-btn--ghost wos-btn--sm !px-2.5"
+        aria-label={`Send invitation to ${guest.name} on WhatsApp`}
+        title="Send on WhatsApp"
+        onClick={() => {
+          if (guest.invitation === "not_sent") store.upsert("guests", { ...guest, invitation: "sent" });
+        }}
+      >
+        <MessageCircle className="wos-icon" aria-hidden="true" />
+      </a>
       {link && (
         <button
           type="button"

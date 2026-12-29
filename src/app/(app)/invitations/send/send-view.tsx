@@ -10,7 +10,7 @@ import { publicOrigin } from "@/lib/public-origin";
 import { preparePicture, sendPicture } from "@/lib/send-picture";
 import { useAuth, useStore } from "@/lib/store/provider";
 import { LangToggle } from "@/components/invite/lang-toggle";
-import { invitationMessage, inviteUrl, whatsAppLink } from "@/lib/domain/invitations";
+import { invitationMessage, inviteUrl, toWhatsAppNumber, whatsAppChatLink } from "@/lib/domain/invitations";
 import { INVITATION_LABEL, RSVP_LABEL } from "@/lib/domain/catalog";
 import type { Guest, WeddingData } from "@/lib/domain/types";
 import { InvitationExperience } from "@/components/invite/invitation-experience";
@@ -55,7 +55,7 @@ function Invitations({ data }: { data: WeddingData }) {
   const sent = guests.filter(isSent).length;
   const opened = guests.filter((g) => g.invitation === "opened" || g.invitation === "confirmed" || replied(g)).length;
   const yes = guests.filter((g) => g.rsvp === "yes").length;
-  const nextGuest = sorted.find((g) => !isSent(g) && whatsAppLink(g, ""));
+  const nextGuest = sorted.find((g) => !isSent(g));
 
   const linkFor = (g: Guest) => (online ? inviteUrl(origin, g, lang) : null);
   const markSent = (g: Guest) => {
@@ -87,8 +87,7 @@ function Invitations({ data }: { data: WeddingData }) {
   };
   const sendNext = () => {
     if (!nextGuest) return;
-    const wa = whatsAppLink(nextGuest, invitationMessage(wedding, nextGuest, linkFor(nextGuest), lang));
-    if (!wa) return;
+    const wa = whatsAppChatLink(nextGuest, invitationMessage(wedding, nextGuest, linkFor(nextGuest), lang));
     window.open(wa, "_blank", "noopener,noreferrer");
     markSent(nextGuest);
     setPreviewId(nextGuest.id);
@@ -200,7 +199,7 @@ function Invitations({ data }: { data: WeddingData }) {
             ) : (
               <ul className="inv-list">
                 {shown.map((g) => {
-                  const wa = whatsAppLink(g, invitationMessage(wedding, g, linkFor(g), lang));
+                  const wa = whatsAppChatLink(g, invitationMessage(wedding, g, linkFor(g), lang));
                   return (
                     <li key={g.id} className={cx("inv-row", previewId === g.id && "is-on")}>
                       <div className="min-w-0 flex-1 max-sm:basis-full">
@@ -214,7 +213,7 @@ function Invitations({ data }: { data: WeddingData }) {
                           <Badge tone={replied(g) ? (g.rsvp === "yes" ? "success" : g.rsvp === "no" ? "danger" : "warning") : isSent(g) ? "info" : "neutral"}>
                             {replied(g) ? RSVP_LABEL[g.rsvp] : INVITATION_LABEL[g.invitation]}
                           </Badge>
-                          {!wa && <span className="text-[12px]">No WhatsApp number</span>}
+                          {!toWhatsAppNumber(g.phone) && <span className="text-[12px]">No number: choose their chat or group in WhatsApp</span>}
                           <label className="inline-flex items-center gap-1 text-[12px]">
                             <span className="sr-only">Greeting for {g.name}</span>
                             <select className="rounded-full border border-line bg-surface-raised px-2 py-0.5 text-[12px] text-ink" value={addressKind(g)}
@@ -240,11 +239,9 @@ function Invitations({ data }: { data: WeddingData }) {
                             <ImageIcon className="wos-icon" aria-hidden="true" />Picture
                           </button>
                         )}
-                        {wa && (
-                          <a href={wa} target="_blank" rel="noopener noreferrer" className="wos-btn wos-btn--secondary wos-btn--sm" aria-label={`Send invitation to ${g.name} on WhatsApp`} onClick={() => markSent(g)}>
-                            <MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp
-                          </a>
-                        )}
+                        <a href={wa} target="_blank" rel="noopener noreferrer" className="wos-btn wos-btn--secondary wos-btn--sm" aria-label={`Send invitation to ${g.name} on WhatsApp`} onClick={() => markSent(g)}>
+                          <MessageCircle className="wos-icon" aria-hidden="true" />WhatsApp
+                        </a>
                       </div>
                     </li>
                   );

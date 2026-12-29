@@ -42,3 +42,8 @@ export function whatsAppLink(guest: Guest, message: string): string | null {
   const number = toWhatsAppNumber(guest.phone);
   return number ? `https://wa.me/${number}?text=${encodeURIComponent(message)}` : null;
 }
+
+/** Without a number (a WhatsApp group, say), WhatsApp asks which chat to send to. */
+export function whatsAppChatLink(guest: Guest, message: string): string {
+  return whatsAppLink(guest, message) ?? `https://wa.me/?text=${encodeURIComponent(message)}`;
+}

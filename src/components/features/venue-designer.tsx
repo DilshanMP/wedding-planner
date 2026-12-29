@@ -72,7 +72,7 @@ export function chairSpots(t: Pick<SeatTable, "shape" | "seats">): { x: number; 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function FloorPlan({
-  plan, setPlan, partySize, guestName, selection, onSelect, onTableTap, selectedGuest, onDropGuest, colors, showNames, snap,
+  plan, setPlan, partySize, guestName, selection, onSelect, onTableTap, hasRoom, onDropGuest, colors, showNames, snap,
 }: {
   plan: SeatingPlan;
   setPlan: (fn: (p: SeatingPlan) => SeatingPlan) => void;
@@ -82,7 +82,8 @@ export function FloorPlan({
   onSelect: (s: Selection) => void;
   /** A tap on a table (seats the picked guest when one is waiting). */
   onTableTap: (id: string) => void;
-  selectedGuest: string | null;
+  /** Tables to highlight while someone is being seated. */
+  hasRoom: ((t: SeatTable) => boolean) | null;
   onDropGuest: (tableId: string, guestId: string) => void;
   colors: string[];
   showNames: boolean;
@@ -91,7 +92,6 @@ export function FloorPlan({
   const svg = useRef<SVGSVGElement>(null);
   const outdoor = plan.outdoorDepth ?? 0;
   const totalDepth = plan.depth + outdoor;
-  const need = selectedGuest ? partySize(selectedGuest) : 0;
   const grid = (v: number) => (snap ? Math.round(v * 2) / 2 : Math.round(v * 10) / 10);
 
   const toMetres = (e: { clientX: number; clientY: number }) => {
@@ -263,7 +263,7 @@ export function FloorPlan({
 
       {plan.tables.map((t) => {
         const used = seatsUsed(t, partySize);
-        const fits = selectedGuest ? t.seats - used >= need : false;
+        const fits = hasRoom?.(t) ?? false;
         const sel = selection?.kind === "table" && selection.id === t.id;
         const s = { kind: "table" as const, id: t.id };
         const [w, h] = tableSize(t);

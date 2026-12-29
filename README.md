@@ -23,6 +23,7 @@ Open the app, choose **Start Planning** for your own wedding, or **Explore Sampl
 | `npm run test:e2e` | Acceptance flow in a real browser against a running app (`BASE_URL`, optional `CHROMIUM_PATH`) |
 | `npm run test:e2e:cloud` | Cloud-mode flow (sign-in gate, sharing, online RSVP) — see `supabase/README.md` |
 | `npm run test:e2e:studio` | EverAfter Studio: create, edit, undo, publish, PNG/PDF/SVG downloads, guest reply, Replies (local mode) |
+| `npm run test:e2e:people` | A group of 17: names, a table for each person, report and separate invitations |
 | `npm run test:e2e:gate` | Garden-gate invitation: ribbon, doors, rings, story and reply |
 | `npm run test:e2e:cloud-studio` | The same in cloud mode, plus personal `/invite/<token>` links |
 
@@ -44,7 +45,7 @@ Deploy on Vercel as a standard Next.js app; add the variables in the project set
 | `/tasks` | Master A–Z checklist |
 | `/checklist` | One-page checklist of the main points — tick off, print / PDF, share on WhatsApp |
 | `/guests` | Guests, invitations and RSVPs (list or spreadsheet view) |
-| `/tables` | Table planner: hall layout, drag tables, seat guest parties, 3D walk-in view, print |
+| `/tables` | Table planner: hall layout, drag tables, seat whole parties or each person in a group, 3D walk-in view, print |
 | `/budget` | Budget: overview, spreadsheet (edit like Excel), categories, payments, planner vs self-plan |
 | `/menu` | Menu planner: venue menu (Paradise Inn “Crystal Glow” 2027 included), choose dishes per course, cost per plate, add to budget, share |
 | `/vendors` | Vendors and quote comparison with Value Score and an advisor |
